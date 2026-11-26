@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -38,7 +40,7 @@ namespace Ink_Canvas.Plugins.Polygon
             {
                 Id = "ink-canvas.polygon",
                 Name = "多边形绘制",
-                Version = "1.1.0",
+                Version = "1.2.0",
                 Author = "muqiu",
                 Description = "在「图形」面板新增「多边形」与「立体图形」工具项（浮动栏与白板栏同时生效）。" +
                               "多边形支持依次取点绘制折线/虚线/圆弧轮廓，取点结束后自动闭合；" +
@@ -105,166 +107,16 @@ namespace Ink_Canvas.Plugins.Polygon
         }
 
         /// <summary>
-        /// 挂载后把工具从宿主追加的末行归位到指定行的最右端（按钮交互与函数插件一致：
-        /// 必须在同一元素上按下、松开才生效，避免图形面板展开/收起时的“松开”误触）。
+        /// 挂载后把工具从宿主追加的末行归位到指定行的最右端。
+        /// 图标的大小 / 间距 / 行列对齐统一由宿主 ApplyShapeGrid 负责，插件只负责把工具放到目标行。
         /// </summary>
         private void AttachRowPlacement(FrameworkElement button, int rowIndex)
         {
             button.Loaded += (s, e) =>
             {
-                if (Environment.GetEnvironmentVariable("ICU_POLYGON_NO_MOVE") == "1") return; // 二分开关
+                if (Environment.GetEnvironmentVariable("ICU_POLYGON_NO_MOVE") == "1") return;
                 MoveToRow(button, rowIndex, 0);
-
-                // 归位后对齐到 ƒ 所在列（三行末尾 x 一致）
-                var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
-                int tick = 0;
-                t.Tick += (ds, de) =>
-                {
-                    tick++;
-                    bool done = AlignToFunctionColumn(button);
-                    if (done || tick >= 20) t.Stop();
-                };
-                t.Start();
             };
-        }
-
-        /// <summary>
-        /// 把本工具在自己的行内水平定位，使「多边形 / 立体图形 / ƒ」三者的**右边缘**落在同一竖线。
-        ///
-        /// 面板各行内置图标数量不同（row0=5、row1=5、row2=6），行宽天然不一致。
-        /// 因此以「三者中最靠右的那一行右边缘」为共同目标：较窄的行用正右边距补齐，
-        /// 这样三个图标都对齐到同一条竖线，且不会互相重叠、也不会压住内置图标。
-        /// </summary>
-        private bool AlignToFunctionColumn(FrameworkElement self)
-        {
-            try
-            {
-                if (!(self.Parent is Panel myRow) || !(myRow.Parent is Panel panel)) return false;
-
-                // 1) 收集所有参与对齐的目标右边缘：ƒ 与两个插件工具
-                double maxRight = 0;
-                bool foundAny = false;
-                foreach (var child in panel.Children)
-                {
-                    if (!(child is Panel r)) continue;
-                    foreach (UIElement item in r.Children)
-                    {
-                        if (!IsAlignTarget(item)) continue;
-                        double right = OffsetToRightEdge(r, item);
-                        if (double.IsNaN(right) || right <= 1) continue;
-                        foundAny = true;
-                        if (right > maxRight) maxRight = right;
-                    }
-                }
-                if (!foundAny || maxRight <= 1) return false;
-
-                // 2) 算本行中「不含自己」的内容宽度（自己左边缘的起始偏移，含行内 Spacing）
-                double myLeft = 0;
-                double myGap = GetRowSpacing(myRow);
-                bool firstItem = true;
-                foreach (UIElement item in myRow.Children)
-                {
-                    if (ReferenceEquals(item, self)) break;
-                    if (!firstItem) myLeft += myGap;
-                    firstItem = false;
-                    myLeft += ItemSpan(item);
-                }
-
-                // 3) 让自身右边缘落在 maxRight：用右边距补齐差值（正数，不产生重叠）
-                double span = ItemSpan(self) - self.Margin.Right - self.Margin.Left;
-                double targetRightMargin = maxRight - myLeft - span;
-                double current = self.Margin.Right;
-                if (Math.Abs(targetRightMargin - current) < 0.5) return true;
-
-                var mm = self.Margin;
-                self.Margin = new Thickness(mm.Left, mm.Top, targetRightMargin, mm.Bottom);
-
-                _host.Log("polygon对齐: row=" + panel.Children.IndexOf(myRow)
-                          + " targetRight=" + maxRight.ToString("F1")
-                          + " myLeft=" + myLeft.ToString("F1")
-                          + " span=" + span.ToString("F1")
-                          + " rightMargin " + current.ToString("F1") + " -> " + targetRightMargin.ToString("F1"),
-                          PluginLogLevel.Trace);
-                return true;
-            }
-            catch (Exception ex)
-            {
-                _host.Log("polygon对齐失败 " + ex.Message, PluginLogLevel.Warning);
-                return true;
-            }
-        }
-
-        /// <summary>需要参与竖向对齐的项：函数 ƒ 与多边形/立体图形两个插件工具。</summary>
-        private static bool IsAlignTarget(UIElement item)
-        {
-            if (IsFunctionItem(item)) return true;
-            var fe = item as FrameworkElement;
-            if (fe?.ToolTip is string tip)
-            {
-                return tip.StartsWith("多边形") || tip.StartsWith("立体图形");
-            }
-            return false;
-        }
-
-        /// <summary>元素在行内占用的宽度（自身宽 + 左右外边距）。</summary>
-        private static double ItemSpan(UIElement item)
-        {
-            var fe = item as FrameworkElement;
-            if (fe == null) return 0;
-            double w = fe.ActualWidth > 0 ? fe.ActualWidth : fe.Width;
-            if (double.IsNaN(w)) w = 0;
-            return w + fe.Margin.Left + fe.Margin.Right;
-        }
-
-        /// <summary>元素右边缘相对其所在行起始位置的偏移（含行内 Spacing）。</summary>
-        private static double OffsetToRightEdge(Panel row, UIElement target)
-        {
-            double acc = 0;
-            double gap = GetRowSpacing(row);
-            bool first = true;
-            foreach (UIElement item in row.Children)
-            {
-                if (!first) acc += gap;
-                first = false;
-                acc += ItemSpan(item);
-                if (ReferenceEquals(item, target))
-                {
-                    var fe = item as FrameworkElement;
-                    double right = fe != null ? fe.Margin.Right : 0;
-                    return acc - right;   // 去掉右侧外边距，取真实右边缘
-                }
-            }
-            return double.NaN;
-        }
-
-        /// <summary>用反射读取宿主行容器的 Spacing（iNKORE SimpleStackPanel 的扩展属性），读不到按 0 处理。</summary>
-        private static double GetRowSpacing(Panel row)
-        {
-            try
-            {
-                var prop = row.GetType().GetProperty("Spacing");
-                if (prop != null)
-                {
-                    object v = prop.GetValue(row);
-                    if (v is double d) return d;
-                }
-            }
-            catch { }
-            return 0;
-        }
-
-        /// <summary>判断是否是函数插件的 ƒ 项。</summary>
-        private static bool IsFunctionItem(object item)
-        {
-            if (item is TextBlock tb) return tb.Text == "ƒ";
-            if (item is Border b)
-            {
-                if (b.Child is TextBlock t1) return t1.Text == "ƒ";
-                if (b.Child is Viewbox v && v.Child is TextBlock t2) return t2.Text == "ƒ";
-            }
-            var fe = item as FrameworkElement;
-            if (fe != null && fe.ToolTip is string tip && tip.Contains("函数")) return true;
-            return false;
         }
 
         /// <summary>
