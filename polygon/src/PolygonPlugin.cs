@@ -394,7 +394,7 @@ namespace Ink_Canvas.Plugins.Polygon
             return path;
         }
 
-        /// <summary>多边形图标：正五边形轮廓 + 顶点圆点，表达“依次取点围成的多边形”。</summary>
+        /// <summary>多边形图标：正五边形轮廓（纯轮廓，无内部线条）。</summary>
         private static UIElement BuildPolygonGlyph()
         {
             var group = new GeometryGroup { FillRule = FillRule.Nonzero };
@@ -425,9 +425,6 @@ namespace Ink_Canvas.Plugins.Polygon
             group.Children.Add(new LineGeometry(p2, p3));
             group.Children.Add(new LineGeometry(p3, p4));
             group.Children.Add(new LineGeometry(p4, p0));
-
-            // 一条对角线，表达“多段取点围成的多边形”
-            group.Children.Add(new LineGeometry(p4, p2));
             group.Freeze();
             // 说明：外接矩形 X=2..24、Y=2..24，与立方体图标完全一致。
 
