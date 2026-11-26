@@ -119,21 +119,23 @@ namespace Ink_Canvas.Plugins.Polygon
         private static Border MakeButton(UIElement glyph, string toolTip,
             Action onPressed, Action onReleased)
         {
-            var viewbox = new Viewbox
+            // 不再嵌套 Viewbox：Path 自身设 Stretch=Uniform + Width/Height 即可按比例填满，
+            // 外层再套 Viewbox 会与固定的 Width/Height 形成测量约束冲突，
+            // 实测导致按钮被量成 0x0（两个按钮坐标完全重合、图标不可见）。
+            if (glyph is Path p)
             {
-                Child = glyph,
-                Width = IconGlyph,
-                Height = IconGlyph,
-                Stretch = Stretch.Uniform,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
-            };
+                p.Width = IconGlyph;
+                p.Height = IconGlyph;
+                p.Stretch = Stretch.Uniform;
+                p.HorizontalAlignment = HorizontalAlignment.Center;
+                p.VerticalAlignment = VerticalAlignment.Center;
+            }
 
             var border = new Border
             {
                 Width = IconCell,
                 Height = IconCell,
-                Child = viewbox,
+                Child = glyph,
                 Background = Brushes.Transparent,
                 Cursor = Cursors.Hand,
                 ToolTip = toolTip,
@@ -184,17 +186,27 @@ namespace Ink_Canvas.Plugins.Polygon
         {
             var group = new GeometryGroup { FillRule = FillRule.Nonzero };
 
-            // 五边形顶点（顶点朝上）。
-            // 关键：外接矩形必须与立方体图标的几何外接矩形完全一致（都是 2..24），
-            // 否则 Viewbox 的 Uniform 会按各自边界独立缩放，导致两个图标显示宽度不同、
-            // 左右边缘对不齐（实测差约 1.2px）。
-            // 用 LineGeometry 逐条画边：封闭 PathFigure(IsFilled=false) 在本渲染路径下
-            // 不产生描边，只有 LineGeometry 稳定生效。
-            var p0 = new Point(13, 2);
-            var p1 = new Point(24, 10.5);
-            var p2 = new Point(19.8, 24);
-            var p3 = new Point(6.2, 24);
-            var p4 = new Point(2, 10.5);
+            // 正五边形（顶点朝上）。
+            // 外接矩形与立方体图标严格一致：X=2..24、Y=2..24（22×22），
+            // 保证 Viewbox 的 Uniform 缩放系数相同，两者显示尺寸与左右边缘一致。
+            // 顶点按正五边形解析计算，关于中心 x=13 严格左右对称：
+            //   中心 (13,13)，半径 11，顶点朝上
+            const double cx = 13, cy = 13, R = 11;
+            Point Pt(double deg)
+            {
+                double rad = (deg - 90) * Math.PI / 180.0;   // -90 使 0° 指向正上方
+                return new Point(cx + R * Math.Cos(rad), cy + R * Math.Sin(rad));
+            }
+            var p0 = new Point(cx, cy - R);      // 顶点 (13, 2)
+            var p1 = Pt(72);
+            var p2 = Pt(144);
+            var p3 = Pt(216);
+            var p4 = Pt(288);
+            // 把左右极值微调到统一的 2 / 24，确保外接矩形精确为 22 宽
+            p1 = new Point(24, p1.Y);
+            p4 = new Point(2, p4.Y);
+            p2 = new Point(p2.X, 24);
+            p3 = new Point(p3.X, 24);
             group.Children.Add(new LineGeometry(p0, p1));
             group.Children.Add(new LineGeometry(p1, p2));
             group.Children.Add(new LineGeometry(p2, p3));
@@ -204,7 +216,7 @@ namespace Ink_Canvas.Plugins.Polygon
             // 一条对角线，表达“多段取点围成的多边形”
             group.Children.Add(new LineGeometry(p4, p2));
             group.Freeze();
-            // 说明：外接矩形为 X=2..24、Y=2..24（与立方体图标一致），保证同等缩放与对齐。
+            // 说明：外接矩形 X=2..24、Y=2..24，与立方体图标完全一致。
 
             return BindStroke(new Path
             {
