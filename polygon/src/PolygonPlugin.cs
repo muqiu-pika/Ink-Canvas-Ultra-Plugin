@@ -184,14 +184,17 @@ namespace Ink_Canvas.Plugins.Polygon
         {
             var group = new GeometryGroup { FillRule = FillRule.Nonzero };
 
-            // 五边形顶点（顶点朝上），几何在 26×26 内。
-            // 用 LineGeometry 逐条画边：实测封闭 PathFigure(IsFilled=false) 在本渲染路径下
-            // 不产生描边，只有 LineGeometry 稳定生效，故五条边全部用线段表达。
-            var p0 = new Point(13, 2.5);
-            var p1 = new Point(24, 11);
-            var p2 = new Point(20, 23.5);
-            var p3 = new Point(6, 23.5);
-            var p4 = new Point(2, 11);
+            // 五边形顶点（顶点朝上）。
+            // 关键：外接矩形必须与立方体图标的几何外接矩形完全一致（都是 2..24），
+            // 否则 Viewbox 的 Uniform 会按各自边界独立缩放，导致两个图标显示宽度不同、
+            // 左右边缘对不齐（实测差约 1.2px）。
+            // 用 LineGeometry 逐条画边：封闭 PathFigure(IsFilled=false) 在本渲染路径下
+            // 不产生描边，只有 LineGeometry 稳定生效。
+            var p0 = new Point(13, 2);
+            var p1 = new Point(24, 10.5);
+            var p2 = new Point(19.8, 24);
+            var p3 = new Point(6.2, 24);
+            var p4 = new Point(2, 10.5);
             group.Children.Add(new LineGeometry(p0, p1));
             group.Children.Add(new LineGeometry(p1, p2));
             group.Children.Add(new LineGeometry(p2, p3));
@@ -201,6 +204,7 @@ namespace Ink_Canvas.Plugins.Polygon
             // 一条对角线，表达“多段取点围成的多边形”
             group.Children.Add(new LineGeometry(p4, p2));
             group.Freeze();
+            // 说明：外接矩形为 X=2..24、Y=2..24（与立方体图标一致），保证同等缩放与对齐。
 
             return BindStroke(new Path
             {
@@ -217,14 +221,15 @@ namespace Ink_Canvas.Plugins.Polygon
         {
             var group = new GeometryGroup { FillRule = FillRule.Nonzero };
 
-            // 等轴测立方体：顶面菱形 + 正面 + 侧面，全部用 LineGeometry（描边稳定）
-            var t = new Point(13, 2.5);     // 顶面后点
-            var l = new Point(2.5, 8.5);    // 顶面左点
-            var r = new Point(23.5, 8.5);   // 顶面右点
-            var c = new Point(13, 14.5);    // 顶面前点（中心交点）
-            var lb = new Point(2.5, 18.5);  // 左下点
-            var rb = new Point(23.5, 18.5); // 右下点
-            var b = new Point(13, 24.5);    // 底部前点
+            // 等轴测立方体：顶面菱形 + 正面 + 侧面，全部用 LineGeometry（描边稳定）。
+            // 外接矩形与多边形图标严格一致：X=2..24、Y=2..24，保证两者缩放后宽度相同、左右边缘对齐。
+            var t = new Point(13, 2);       // 顶面后点
+            var l = new Point(2, 8);        // 顶面左点
+            var r = new Point(24, 8);       // 顶面右点
+            var c = new Point(13, 14);      // 顶面前点（中心交点）
+            var lb = new Point(2, 18);      // 左下点
+            var rb = new Point(24, 18);     // 右下点
+            var b = new Point(13, 24);      // 底部前点
 
             // 顶面菱形四条边
             group.Children.Add(new LineGeometry(t, l));

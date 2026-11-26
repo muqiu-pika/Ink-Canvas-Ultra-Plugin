@@ -290,13 +290,13 @@
                                  ],
                         "category":  "teaching",
                         "minHostVersion":  "26.11.1",
-                        "size":  21520,
+                        "size":  21510,
                         "icon":  "⬟",
                         "downloadUrl":  "https://cdn.jsdelivr.net/gh/muqiu-pika/Ink-Canvas-Ultra-Plugin@main/polygon.icplugin",
                         "fallbackUrl":  "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/raw/main/polygon.icplugin",
                         "checksum":  {
                                          "algorithm":  "SHA256",
-                                         "value":  "DEF4C1AE7F1D54478502D1A183EB086D461C9FD2EF4CAE450F46A89297DF61E1"
+                                         "value":  "EF48B5FCC3A879C97FBF814457EC499325EBF350224ABC387F4AE44D833CB594"
                                      },
                         "changelogUrl":  "https://plugin.muqiu.eu.org/v1/plugins/polygon/changelog.md",
                         "homepage":  "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/tree/main/polygon",
