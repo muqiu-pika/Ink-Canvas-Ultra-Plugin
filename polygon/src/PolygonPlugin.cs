@@ -1,0 +1,320 @@
+using System;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+using Ink_Canvas.Plugins;
+
+namespace Ink_Canvas.Plugins.Polygon
+{
+    /// <summary>
+    /// 多边形绘制插件：向「图形」面板注册一个工具项（浮动栏 + 白板栏，卸载后消失），
+    /// 工具项为竖排两个按钮——「多边形」（上）与「立体图形」（下，入口占位），
+    /// 挂载后移动到函数 ƒ 按钮所在行的上一行末尾（ƒ 正上方），与左侧图标同行对齐、大小一致。
+    /// 点击「多边形」进入临时绘制状态（临时显示网格线，Esc/闭合/切换模式后退出）。
+    /// </summary>
+    public class PolygonPlugin : IPlugin
+    {
+        private const string ToolId = "ink-canvas.polygon.shape-tool";
+
+        public PluginManifest Manifest { get; private set; }
+
+        private IPluginHost _host;
+        private PolygonDrawingController _drawing;
+        private DateTime _lastPolygonActivationUtc = DateTime.MinValue;
+        private DateTime _lastSolidActivationUtc = DateTime.MinValue;
+        private bool _polygonPressing;
+        private bool _solidPressing;
+
+        public void Initialize(IPluginHost host)
+        {
+            _host = host;
+            Manifest = new PluginManifest
+            {
+                Id = "ink-canvas.polygon",
+                Name = "多边形绘制",
+                Version = "1.0.0",
+                Author = "muqiu",
+                Description = "在「图形」面板新增「多边形」与「立体图形」工具项（浮动栏与白板栏同时生效）。" +
+                              "多边形支持依次取点绘制折线/虚线/圆弧轮廓，取点结束后自动闭合；" +
+                              "立体图形暂为占位入口。卸载插件后「图形」面板恢复原样。"
+            };
+
+            try
+            {
+                _host.RegisterShapeTool(ToolId, 100, BuildShapeTool);
+                _host.Log("多边形插件已注册「图形」面板工具", PluginLogLevel.Event);
+            }
+            catch (Exception ex)
+            {
+                _host.Log("多边形插件注册图形面板工具失败: " + ex.Message, PluginLogLevel.Error);
+            }
+        }
+
+        public void Shutdown()
+        {
+            try
+            {
+                _drawing?.Cancel();
+            }
+            catch { }
+            _drawing = null;
+
+            try
+            {
+                _host?.UnregisterShapeTool(ToolId);
+            }
+            catch { }
+
+            _host?.Log("多边形插件已关闭", PluginLogLevel.Event);
+        }
+
+        // ===== 面板工具项：竖排 [多边形(上) / 立体图形(下)] =====
+
+        /// <summary>
+        /// 工具项工厂（两个面板各调用一次）。按钮交互与函数插件一致：
+        /// 必须在同一元素上按下、松开才生效，避免图形面板展开/收起时的“松开”误触。
+        /// </summary>
+        private UIElement BuildShapeTool()
+        {
+            var polygonButton = MakeButton("⬡", "多边形：依次取点绘制轮廓，回到起点闭合；Esc 取消",
+                OnPolygonPressed, OnPolygonReleased, isPolygon: true);
+            var solidButton = MakeButton("◈", "立体图形：功能开发中（入口占位）",
+                OnSolidPressed, OnSolidReleased, isPolygon: false);
+
+            var stack = new StackPanel
+            {
+                Orientation = Orientation.Vertical,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(1, 1, 1, 1),
+                Children = { polygonButton, solidButton }
+            };
+
+            // 宿主按注册顺序把工具追加到面板末行（ƒ 之后会在其下方新建行）；
+            // 需求要求位于 ƒ 正上方，故挂载后主动移动到 ƒ 所在行的上一行末尾。
+            stack.Loaded += (s, e) => TryMoveAboveFunctionTool(stack, 0);
+            return stack;
+        }
+
+        /// <summary>构造一个 26×24 的透明背景按钮（与面板内图标同宽），字形继承面板主题前景色。</summary>
+        private static Border MakeButton(string glyph, string toolTip,
+            Action onPressed, Action onReleased, bool isPolygon)
+        {
+            var text = new TextBlock
+            {
+                Text = glyph,
+                FontSize = 16,
+                FontFamily = new FontFamily("Segoe UI Symbol"),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+
+            var border = new Border
+            {
+                Width = 26,
+                Height = 24,
+                Child = text,
+                Background = Brushes.Transparent,
+                Cursor = Cursors.Hand,
+                ToolTip = toolTip
+            };
+
+            if (isPolygon)
+            {
+                border.MouseDown += (s, e) =>
+                {
+                    if (e.ChangedButton == MouseButton.Left) onPressed();
+                };
+                border.MouseUp += (s, e) =>
+                {
+                    if (e.ChangedButton == MouseButton.Left) onReleased();
+                };
+                border.TouchDown += (s, e) => onPressed();
+                border.TouchUp += (s, e) =>
+                {
+                    e.Handled = true;
+                    onReleased();
+                };
+            }
+            else
+            {
+                border.MouseDown += (s, e) =>
+                {
+                    if (e.ChangedButton == MouseButton.Left) onPressed();
+                };
+                border.MouseUp += (s, e) =>
+                {
+                    if (e.ChangedButton == MouseButton.Left) onReleased();
+                };
+                border.TouchDown += (s, e) => onPressed();
+                border.TouchUp += (s, e) =>
+                {
+                    e.Handled = true;
+                    onReleased();
+                };
+            }
+
+            return border;
+        }
+
+        // ===== 按钮激活（按下置位 + 松开才触发；触摸提升出的 MouseUp 由短时抑制去重） =====
+
+        private void OnPolygonPressed()
+        {
+            _polygonPressing = true;
+        }
+
+        private void OnPolygonReleased()
+        {
+            if (!_polygonPressing) return;
+            _polygonPressing = false;
+            ActivatePolygon();
+        }
+
+        private void OnSolidPressed()
+        {
+            _solidPressing = true;
+        }
+
+        private void OnSolidReleased()
+        {
+            if (!_solidPressing) return;
+            _solidPressing = false;
+            ActivateSolidPlaceholder();
+        }
+
+        private void ActivatePolygon()
+        {
+            // 一次触摸会同时产生 TouchUp 与提升出的 MouseUp：短时抑制避免启动两次
+            DateTime now = DateTime.UtcNow;
+            if (now - _lastPolygonActivationUtc < TimeSpan.FromMilliseconds(600)) return;
+            _lastPolygonActivationUtc = now;
+
+            try
+            {
+                // 上一次绘制还没结束时再点工具，先安全收尾，避免两套输入钩子并存
+                if (_drawing != null)
+                {
+                    _drawing.Cancel();
+                    _drawing = null;
+                }
+
+                if (_host.GetInkCanvas() == null)
+                {
+                    _host.ShowNotification("多边形绘制：当前画布不可用");
+                    return;
+                }
+
+                _drawing = new PolygonDrawingController(_host);
+                PolygonDrawingController finishedSource = _drawing;
+                _drawing.Finished += (s, e) =>
+                {
+                    if (ReferenceEquals(_drawing, finishedSource)) _drawing = null;
+                };
+                _drawing.Start();
+            }
+            catch (Exception ex)
+            {
+                _host.Log("多边形绘制：启动失败 " + ex, PluginLogLevel.Error);
+                _host.ShowNotification("多边形绘制：启动失败（" + ex.Message + "）");
+                _drawing = null;
+            }
+        }
+
+        private void ActivateSolidPlaceholder()
+        {
+            DateTime now = DateTime.UtcNow;
+            if (now - _lastSolidActivationUtc < TimeSpan.FromMilliseconds(600)) return;
+            _lastSolidActivationUtc = now;
+
+            _host?.ShowNotification("立体图形：功能开发中（入口占位）");
+        }
+
+        // ===== 移动到函数 ƒ 按钮正上方（ƒ 所在行的上一行末尾） =====
+
+        /// <summary>
+        /// 把工具项从宿主追加的位置移动到 ƒ 所在行的上一行末尾（即 ƒ 正上方），
+        /// 并移除因此变空的宿主新建行，最后触发面板宽/高补偿重算。
+        /// ƒ 尚未挂载时按 100ms 定时重试（最多 5 秒），最终找不到则保持宿主原位。
+        /// </summary>
+        private void TryMoveAboveFunctionTool(FrameworkElement self, int attempt)
+        {
+            try
+            {
+                if (_host == null) return;
+                if (!(self.Parent is Panel currentRow)) return;
+                if (!(currentRow.Parent is Panel panel)) return;
+
+                int functionRowIndex = -1;
+                for (int i = 0; i < panel.Children.Count; i++)
+                {
+                    if (panel.Children[i] is Panel row && RowContainsFunctionTool(row))
+                    {
+                        functionRowIndex = i;
+                        break;
+                    }
+                }
+
+                if (functionRowIndex < 0)
+                {
+                    // functiongraph 插件可能晚于本插件挂载：短暂重试后放弃（保持宿主原位，功能不受影响）
+                    if (attempt < 50)
+                    {
+                        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+                        timer.Tick += (s, e) =>
+                        {
+                            timer.Stop();
+                            TryMoveAboveFunctionTool(self, attempt + 1);
+                        };
+                        timer.Start();
+                    }
+                    return;
+                }
+
+                // ƒ 在首行时其上方无行可插入，保持原位
+                if (functionRowIndex == 0) return;
+
+                if (!(panel.Children[functionRowIndex - 1] is Panel targetRow)) return;
+                if (ReferenceEquals(targetRow, currentRow)) return; // 已在 ƒ 上一行（本就满足要求）
+
+                currentRow.Children.Remove(self);
+                targetRow.Children.Add(self);
+
+                // 宿主新建的行若因此变空，一并移除，避免面板残留一条空行
+                if (currentRow.Children.Count == 0)
+                {
+                    panel.Children.Remove(currentRow);
+                }
+
+                // 位置变化影响面板内容宽高，触发宿主重新补偿（否则图标会被等比压缩）
+                _host.RefreshShapeToolLayout();
+            }
+            catch (Exception ex)
+            {
+                _host?.Log("多边形插件：移动工具位置失败 " + ex.Message, PluginLogLevel.Warning);
+            }
+        }
+
+        /// <summary>判断某一行内是否是函数插件的 ƒ 按钮（与函数插件的按钮结构保持一致的识别逻辑）。</summary>
+        private static bool RowContainsFunctionTool(Panel row)
+        {
+            foreach (UIElement child in row.Children)
+            {
+                if (IsFunctionTool(child)) return true;
+            }
+            return false;
+        }
+
+        private static bool IsFunctionTool(UIElement element)
+        {
+            if (element is TextBlock text) return text.Text == "ƒ";
+            if (element is Viewbox viewbox && viewbox.Child is TextBlock vbChild) return vbChild.Text == "ƒ";
+            if (element is Border border && border.Child is Viewbox bv && bv.Child is TextBlock borderChild)
+                return borderChild.Text == "ƒ";
+            if (element is FrameworkElement fe && fe.ToolTip is string tip && tip.Contains("函数")) return true;
+            return false;
+        }
+    }
+}

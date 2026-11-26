@@ -1,0 +1,10 @@
+{
+  "id": "ink-canvas.polygon",
+  "name": "多边形绘制",
+  "version": "1.0.0",
+  "author": "muqiu",
+  "description": "在「图形」面板新增「多边形」与「立体图形」工具项（浮动栏与白板栏同时生效）。多边形支持依次取点绘制折线/虚线/圆弧轮廓，取点结束后自动闭合；立体图形暂为占位入口。卸载插件后「图形」面板恢复原样。",
+  "entryAssembly": "PolygonPlugin.dll",
+  "entryClass": "Ink_Canvas.Plugins.Polygon.PolygonPlugin",
+  "minHostVersion": "26.11.1"
+}
