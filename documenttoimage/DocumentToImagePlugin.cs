@@ -43,9 +43,9 @@ namespace Ink_Canvas.Plugins.DocumentToImage
         {
             Id = "ink-canvas.document-to-image",
             Name = "文档转照片",
-            Version = "3.3.1",
+            Version = "3.3.2",
             Author = "muqiu",
-            Description = "将 Word / Excel / PDF 文件转换为图片并添加到照片列表，支持本地转换缓存、同名修改检测与文件打开增强（自动启动软件、跳转白板模式、自动转换开关），无需 Office",
+            Description = "将 Word / Excel / PDF 文件转换为图片并添加到照片列表，支持本地转换缓存、同名修改检测与文件打开增强（自动启动软件、跳转白板并展开左侧栏、自动转换开关），无需 Office",
             EntryAssembly = "DocumentToImagePlugin.dll",
             EntryClass = "Ink_Canvas.Plugins.DocumentToImage.DocumentToImagePlugin",
             MinHostVersion = "26.8.1"
@@ -98,9 +98,13 @@ namespace Ink_Canvas.Plugins.DocumentToImage
             _host.RegisterRouteHandler("document-open", OnDocumentOpen);
             _host.RegisterRouteHandler("document-watch", OnDocumentWatch);
             _host.RegisterRouteHandler("document-autoconvert", OnDocumentAutoConvertQuery);
+            _host.RegisterRouteHandler("document-jump-whiteboard", OnDocumentJumpWhiteboardQuery);
 
             LoadPluginSettings();
             _host.RegisterSettingsPanel(BuildSettingsPanel);
+            _host.Log(
+                $"文档打开增强: 自动启动={_autoLaunchOnFileOpen}, 跳转白板={_jumpToWhiteboard}, 自动转换={_autoConvert}",
+                PluginLogLevel.Info);
 
             // 打开方式由主程序 DocumentFileAssociationHelper 统一权威管理（含启动自检与卸载兜底）。
             // 这里按本插件设置开关即时应用一次：开启→添加（幂等），关闭→清理残留关联。
@@ -146,6 +150,7 @@ namespace Ink_Canvas.Plugins.DocumentToImage
             _host?.UnregisterRouteHandler("document-open");
             _host?.UnregisterRouteHandler("document-watch");
             _host?.UnregisterRouteHandler("document-autoconvert");
+            _host?.UnregisterRouteHandler("document-jump-whiteboard");
             _host?.UnregisterSettingsPanel();
             _host?.Log("文档转照片插件已卸载", PluginLogLevel.Info);
         }
@@ -252,6 +257,15 @@ namespace Ink_Canvas.Plugins.DocumentToImage
         private bool OnDocumentAutoConvertQuery(object parameter)
         {
             return _autoConvert;
+        }
+
+        /// <summary>
+        /// 查询「转换完成后跳转到白板模式」开关。主程序在缓存命中/文件关联打开路径上
+        /// 复用该开关，保证是否进入白板与插件设置一致。
+        /// </summary>
+        private bool OnDocumentJumpWhiteboardQuery(object parameter)
+        {
+            return _jumpToWhiteboard;
         }
 
         // ==== 插件设置（持久化到插件目录 settings.ini）====
@@ -363,7 +377,7 @@ namespace Ink_Canvas.Plugins.DocumentToImage
 
             root.Children.Add(CreateToggle(
                 "转换完成后跳转到白板模式",
-                "文档转换完成并把照片放入照片列表后，自动从批注模式切到白板模式。",
+                "文档转换完成并把照片放入照片列表后，自动从批注模式切到白板模式，并展开左侧栏。",
                 _jumpToWhiteboard,
                 v => { _jumpToWhiteboard = v; },
                 null));
@@ -500,10 +514,16 @@ namespace Ink_Canvas.Plugins.DocumentToImage
                     }
                 });
 
-                // 设置开关：转换完成后跳转到白板模式（关闭时保持当前模式，即默认状态）
+                // 设置开关：转换完成后进入白板并展开左侧栏（关闭时保持当前模式）。
+                // 新宿主用统一呈现路由；旧宿主没有该路由时退回仅切白板，保证基本行为。
                 if (_jumpToWhiteboard)
                 {
-                    try { _host?.TriggerRoute("board-mode", "whiteboard"); } catch { }
+                    bool presented = false;
+                    try { presented = _host?.TriggerRoute("document-open-presentation") == true; } catch { }
+                    if (!presented)
+                    {
+                        try { _host?.TriggerRoute("board-mode", "whiteboard"); } catch { }
+                    }
                 }
 
                 succeeded = true;
