@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Shapes;
 using System.Windows.Threading;
 using Ink_Canvas.Plugins;
 
@@ -72,91 +73,182 @@ namespace Ink_Canvas.Plugins.Polygon
 
         // ===== 面板工具项：竖排 [多边形(上) / 立体图形(下)] =====
 
+        // 图标几何在 26×26 坐标系内绘制，与按钮/Viewbox 尺寸 1:1，描边宽度真实可控。
+        // 两个图标竖排共 52px，正好等于内置一行的高度（50px），保持行节奏与对齐。
+        private const double IconCell = 26;          // 单图标占位边长
+        private const double IconGlyph = 26;         // 图标绘制坐标系边长（1:1，线宽不失真）
+
         /// <summary>
         /// 工具项工厂（两个面板各调用一次）。按钮交互与函数插件一致：
         /// 必须在同一元素上按下、松开才生效，避免图形面板展开/收起时的“松开”误触。
         /// </summary>
         private UIElement BuildShapeTool()
         {
-            var polygonButton = MakeButton("⬡", "多边形：依次取点绘制轮廓，回到起点闭合；Esc 取消",
-                OnPolygonPressed, OnPolygonReleased, isPolygon: true);
-            var solidButton = MakeButton("◈", "立体图形：功能开发中（入口占位）",
-                OnSolidPressed, OnSolidReleased, isPolygon: false);
+            var polygonButton = MakeButton(BuildPolygonGlyph(),
+                "多边形：依次取点绘制轮廓，回到起点闭合；Esc 取消",
+                OnPolygonPressed, OnPolygonReleased);
+            var solidButton = MakeButton(BuildSolidGlyph(),
+                "立体图形：功能开发中（入口占位）",
+                OnSolidPressed, OnSolidReleased);
 
             var stack = new StackPanel
             {
                 Orientation = Orientation.Vertical,
-                HorizontalAlignment = HorizontalAlignment.Left,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(1, 1, 1, 1),
-                Children = { polygonButton, solidButton }
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
             };
+            stack.Children.Add(polygonButton);
+            stack.Children.Add(solidButton);
 
             // 宿主按注册顺序把工具追加到面板末行（ƒ 之后会在其下方新建行）；
             // 需求要求位于 ƒ 正上方，故挂载后主动移动到 ƒ 所在行的上一行末尾。
-            stack.Loaded += (s, e) => TryMoveAboveFunctionTool(stack, 0);
+            stack.Loaded += (s, e) =>
+            {
+                _host.Log("polygon: stack Loaded 触发，parent=" + (stack.Parent?.GetType().Name ?? "null"), PluginLogLevel.Trace);
+                if (Environment.GetEnvironmentVariable("ICU_POLYGON_NO_MOVE") == "1") return; // 二分开关
+                TryMoveAboveFunctionTool(stack, 0);
+            };
             return stack;
         }
 
-        /// <summary>构造一个 26×24 的透明背景按钮（与面板内图标同宽），字形继承面板主题前景色。</summary>
-        private static Border MakeButton(string glyph, string toolTip,
-            Action onPressed, Action onReleased, bool isPolygon)
+        /// <summary>
+        /// 用矢量 Path 构造图标按钮：不使用字体字形（字形随字体/系统渲染尺寸漂移，
+        /// 与内置矢量图标对不齐），改用 PathGeometry + Stretch=Uniform 精确控制大小。
+        /// 前景色不显式设置，继承宿主的 TextElement.Foreground（随面板主题切换）。
+        /// </summary>
+        private static Border MakeButton(UIElement glyph, string toolTip,
+            Action onPressed, Action onReleased)
         {
-            var text = new TextBlock
+            var viewbox = new Viewbox
             {
-                Text = glyph,
-                FontSize = 16,
-                FontFamily = new FontFamily("Segoe UI Symbol"),
+                Child = glyph,
+                Width = IconGlyph,
+                Height = IconGlyph,
+                Stretch = Stretch.Uniform,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center
             };
 
             var border = new Border
             {
-                Width = 26,
-                Height = 24,
-                Child = text,
+                Width = IconCell,
+                Height = IconCell,
+                Child = viewbox,
                 Background = Brushes.Transparent,
                 Cursor = Cursors.Hand,
-                ToolTip = toolTip
+                ToolTip = toolTip,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
             };
 
-            if (isPolygon)
+            // 与宿主自家图形按钮一致：按下置位、同一元素松开才触发——
+            // 避免图形面板展开/收起时的“松开”误触。
+            border.MouseDown += (s, e) =>
             {
-                border.MouseDown += (s, e) =>
-                {
-                    if (e.ChangedButton == MouseButton.Left) onPressed();
-                };
-                border.MouseUp += (s, e) =>
-                {
-                    if (e.ChangedButton == MouseButton.Left) onReleased();
-                };
-                border.TouchDown += (s, e) => onPressed();
-                border.TouchUp += (s, e) =>
-                {
-                    e.Handled = true;
-                    onReleased();
-                };
-            }
-            else
+                if (e.ChangedButton == MouseButton.Left) onPressed();
+            };
+            border.MouseUp += (s, e) =>
             {
-                border.MouseDown += (s, e) =>
-                {
-                    if (e.ChangedButton == MouseButton.Left) onPressed();
-                };
-                border.MouseUp += (s, e) =>
-                {
-                    if (e.ChangedButton == MouseButton.Left) onReleased();
-                };
-                border.TouchDown += (s, e) => onPressed();
-                border.TouchUp += (s, e) =>
-                {
-                    e.Handled = true;
-                    onReleased();
-                };
-            }
+                if (e.ChangedButton == MouseButton.Left) onReleased();
+            };
+            border.TouchDown += (s, e) => onPressed();
+            border.TouchUp += (s, e) =>
+            {
+                e.Handled = true;
+                onReleased();
+            };
 
             return border;
+        }
+
+        /// <summary>
+        /// 让 Path 图标随宿主面板主题着色：
+        /// 先给中性深色兜底（保证任何情况下可见），再 SetResourceReference 到前景色资源键，
+        /// 资源存在时覆盖兜底色，主题切换自动跟随。
+        /// </summary>
+        private static Path BindStroke(Path path)
+        {
+            var fallback = new SolidColorBrush(Color.FromRgb(0x33, 0x33, 0x33));
+            fallback.Freeze();
+            path.Stroke = fallback;
+            try
+            {
+                path.SetResourceReference(Shape.StrokeProperty, "FloatBarForeground");
+            }
+            catch { }
+            return path;
+        }
+
+        /// <summary>多边形图标：正五边形轮廓 + 顶点圆点，表达“依次取点围成的多边形”。</summary>
+        private static UIElement BuildPolygonGlyph()
+        {
+            var group = new GeometryGroup { FillRule = FillRule.Nonzero };
+
+            // 五边形顶点（顶点朝上），几何在 26×26 内。
+            // 用 LineGeometry 逐条画边：实测封闭 PathFigure(IsFilled=false) 在本渲染路径下
+            // 不产生描边，只有 LineGeometry 稳定生效，故五条边全部用线段表达。
+            var p0 = new Point(13, 2.5);
+            var p1 = new Point(24, 11);
+            var p2 = new Point(20, 23.5);
+            var p3 = new Point(6, 23.5);
+            var p4 = new Point(2, 11);
+            group.Children.Add(new LineGeometry(p0, p1));
+            group.Children.Add(new LineGeometry(p1, p2));
+            group.Children.Add(new LineGeometry(p2, p3));
+            group.Children.Add(new LineGeometry(p3, p4));
+            group.Children.Add(new LineGeometry(p4, p0));
+
+            // 一条对角线，表达“多段取点围成的多边形”
+            group.Children.Add(new LineGeometry(p4, p2));
+            group.Freeze();
+
+            return BindStroke(new Path
+            {
+                Data = group,
+                StrokeThickness = 1.3,
+                StrokeLineJoin = PenLineJoin.Round,
+                Stretch = Stretch.Uniform,
+                Fill = Brushes.Transparent
+            });
+        }
+
+        /// <summary>立体图形图标：等轴测立方体线框（顶面菱形 + 正面 + 侧面），明确表达“立体方块”。</summary>
+        private static UIElement BuildSolidGlyph()
+        {
+            var group = new GeometryGroup { FillRule = FillRule.Nonzero };
+
+            // 等轴测立方体：顶面菱形 + 正面 + 侧面，全部用 LineGeometry（描边稳定）
+            var t = new Point(13, 2.5);     // 顶面后点
+            var l = new Point(2.5, 8.5);    // 顶面左点
+            var r = new Point(23.5, 8.5);   // 顶面右点
+            var c = new Point(13, 14.5);    // 顶面前点（中心交点）
+            var lb = new Point(2.5, 18.5);  // 左下点
+            var rb = new Point(23.5, 18.5); // 右下点
+            var b = new Point(13, 24.5);    // 底部前点
+
+            // 顶面菱形四条边
+            group.Children.Add(new LineGeometry(t, l));
+            group.Children.Add(new LineGeometry(t, r));
+            group.Children.Add(new LineGeometry(l, c));
+            group.Children.Add(new LineGeometry(r, c));
+            // 正面左竖边 + 底左斜边
+            group.Children.Add(new LineGeometry(l, lb));
+            group.Children.Add(new LineGeometry(lb, b));
+            // 正面右竖边 + 底右斜边
+            group.Children.Add(new LineGeometry(r, rb));
+            group.Children.Add(new LineGeometry(rb, b));
+            // 中心竖棱
+            group.Children.Add(new LineGeometry(c, b));
+            group.Freeze();
+
+            return BindStroke(new Path
+            {
+                Data = group,
+                StrokeThickness = 1.3,
+                StrokeLineJoin = PenLineJoin.Round,
+                Stretch = Stretch.Uniform,
+                Fill = Brushes.Transparent
+            });
         }
 
         // ===== 按钮激活（按下置位 + 松开才触发；触摸提升出的 MouseUp 由短时抑制去重） =====
@@ -257,6 +349,9 @@ namespace Ink_Canvas.Plugins.Polygon
                     }
                 }
 
+                _host.Log("polygon: TryMove attempt=" + attempt + " fRow=" + functionRowIndex
+                    + " curRowIdx=" + panel.Children.IndexOf(currentRow), PluginLogLevel.Trace);
+
                 if (functionRowIndex < 0)
                 {
                     // functiongraph 插件可能晚于本插件挂载：短暂重试后放弃（保持宿主原位，功能不受影响）
@@ -288,9 +383,22 @@ namespace Ink_Canvas.Plugins.Polygon
                     panel.Children.Remove(currentRow);
                 }
 
-                // 位置变化影响面板内容宽高，触发宿主重新补偿（否则图标会被等比压缩）
-                _host.RefreshShapeToolLayout();
-            }
+                // 位置变化影响面板内容宽高，触发宿主重新补偿（否则图标会被等比压缩）。
+                // 必须异步执行：Loaded 处于 WPF 布局 pass 中，此刻同步 Measure/改尺寸
+                // 会与布局系统交互导致进程硬崩（StackOverflow，无异常日志）。
+                _host.Log("polygon: 移动完成，调度异步 RefreshShapeToolLayout", PluginLogLevel.Trace);
+                self.Dispatcher.BeginInvoke((Action)(() =>
+                {
+                    try
+                    {
+                        _host.RefreshShapeToolLayout();
+                        _host.Log("polygon: RefreshShapeToolLayout 完成", PluginLogLevel.Trace);
+                    }
+                    catch (Exception ex)
+                    {
+                        _host.Log("polygon: Refresh 异常 " + ex.Message, PluginLogLevel.Warning);
+                    }
+                }), DispatcherPriority.Background);            }
             catch (Exception ex)
             {
                 _host?.Log("多边形插件：移动工具位置失败 " + ex.Message, PluginLogLevel.Warning);
