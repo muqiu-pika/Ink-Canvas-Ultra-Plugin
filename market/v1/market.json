@@ -1,6 +1,6 @@
 ﻿{
     "apiVersion":  "1.2",
-    "lastUpdated":  "2026-11-26T12:00:00Z",
+    "lastUpdated":  "2026-11-26T15:56:52Z",
     "market":  {
                    "name":  "Ink Canvas Ultra Plugin Market",
                    "homepage":  "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin",
@@ -10,10 +10,10 @@
                     {
                         "id":  "ink-canvas.document-to-image",
                         "name":  "文档转照片",
-                        "version":  "3.3.1",
+                        "version":  "3.3.2",
                         "gitRef":  "main",
                         "author":  "muqiu",
-                        "description":  "将 Word / Excel / PDF 文件转换为图片并添加到照片列表，支持本地缓存、同名修改检测与 Windows 打开方式增强：安装后默认注册为 .doc/.docx/.pdf/.xls/.xlsx 的候选打开方式，由用户在文件右键菜单中设为默认；三个设置默认全部开启。使用 NPOI 与 PdfiumViewer，无需 Office。",
+                        "description":  "将 Word / Excel / PDF 文件转换为图片并添加到照片列表，支持本地缓存、同名修改检测与 Windows 打开方式增强：安装后默认注册为 .doc/.docx/.pdf/.xls/.xlsx 的候选打开方式，由用户在文件右键菜单中设为默认；三个设置默认全部开启，转换完成或缓存命中后默认进入白板并展开左侧栏。使用 NPOI 与 PdfiumViewer，无需 Office。",
                         "tags":  [
                                      "document",
                                      "pdf",
@@ -23,13 +23,13 @@
                                  ],
                         "category":  "productivity",
                         "minHostVersion":  "26.8.1",
-                        "size":  5328424,
+                        "size":  5328540,
                         "icon":  "📄",
                         "downloadUrl":  "https://cdn.jsdelivr.net/gh/muqiu-pika/Ink-Canvas-Ultra-Plugin@main/documenttoimage.icplugin",
                         "fallbackUrl":  "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/raw/main/documenttoimage.icplugin",
                         "checksum":  {
                                          "algorithm":  "SHA256",
-                                         "value":  "B097E28AAC720637D53591F5AFD4F13A859D8DAAE46323B4604FCDCFB8F90314"
+                                         "value":  "682753530793200EE94273BB92F0214B9861A3F4ECA4738FFD6DEE8F37C7A727"
                                      },
                         "changelogUrl":  "https://plugin.muqiu.eu.org/v1/plugins/documenttoimage/changelog.md",
                         "homepage":  "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/tree/main/documenttoimage",
@@ -223,7 +223,7 @@
                     {
                         "id":  "ink-canvas.function-graph",
                         "name":  "函数绘图",
-                        "version":  "1.3.2",
+                        "version":  "1.3.3",
                         "gitRef":  "main",
                         "author":  "muqiu",
                         "description":  "在「图形」面板新增「函数」项：可调用 Windows 原生「墨迹公式」（Math Input Control，与 Word 同源，支持分式 / 上下标 / 根号），也可直接在内置手写区书写。系统引擎缺失或位数不匹配时自动降级到纯托管内置识别，Windows 7 SP1 至 Windows 11 均可运行，不依赖 Office、不联网；语法约束候选解码自动纠正整式级误识别；手写区跟随特殊屏幕模式与触摸大小；确定后一次拖动完成放置。",
@@ -235,17 +235,17 @@
                                  ],
                         "category":  "teaching",
                         "minHostVersion":  "26.11.1",
-                        "size":  39905,
+                        "size":  39863,
                         "icon":  "📈",
                         "downloadUrl":  "https://cdn.jsdelivr.net/gh/muqiu-pika/Ink-Canvas-Ultra-Plugin@main/functiongraph.icplugin",
                         "fallbackUrl":  "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/raw/main/functiongraph.icplugin",
                         "checksum":  {
                                          "algorithm":  "SHA256",
-                                         "value":  "A5F6C440ED564493A46E02F1518662DFA63DD1F5FA08AEDFF441CB1488113C688"
+                                         "value":  "FED16923D4CCD1D88B1A1AD06BF9B0D39FD1DF83D2E9A29443E3B3D06ABD8CEAD"
                                      },
                         "changelogUrl":  "https://plugin.muqiu.eu.org/v1/plugins/functiongraph/changelog.md",
                         "homepage":  "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/tree/main/functiongraph",
-                        "releasedAt":  "2026-11-26T13:10:30Z",
+                        "releasedAt":  "2026-11-26T14:43:48Z",
                         "systemComponent":  "MathRecognizer"
                     },
                     {
@@ -278,7 +278,7 @@
                     {
                         "id":  "ink-canvas.polygon",
                         "name":  "多边形绘制",
-                        "version":  "1.1.0",
+                        "version":  "1.2.0",
                         "gitRef":  "main",
                         "author":  "muqiu",
                         "description":  "在「图形」面板顶部新增一竖列工具（浮动栏与白板栏均可用）：多边形与立体图形。多边形支持依次取点绘制轮廓，起点上方弹出无边框小框选择圆弧/直线/虚线，圆弧需再选中间点调整弧度，已固定点黑色、拖动点白色，点回起点闭合并插入画布；立体图形为入口占位。图标为矢量绘制，尺寸与内置图标一致。",
@@ -290,17 +290,17 @@
                                  ],
                         "category":  "teaching",
                         "minHostVersion":  "26.11.1",
-                        "size":  23086,
+                        "size":  20847,
                         "icon":  "⬟",
                         "downloadUrl":  "https://cdn.jsdelivr.net/gh/muqiu-pika/Ink-Canvas-Ultra-Plugin@main/polygon.icplugin",
                         "fallbackUrl":  "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/raw/main/polygon.icplugin",
                         "checksum":  {
                                          "algorithm":  "SHA256",
-                                         "value":  "45F727D8D02AE89F998877F99DD5AD5649BE712C7C62355D65A0400BA423EA3F"
+                                         "value":  "1703BC0CF536859D6F76E5EE3EE4F37E03BF0AC2FDCA5D4E91DE21B57200D411"
                                      },
                         "changelogUrl":  "https://plugin.muqiu.eu.org/v1/plugins/polygon/changelog.md",
                         "homepage":  "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/tree/main/polygon",
-                        "releasedAt":  "2026-11-26T13:10:30Z"
+                        "releasedAt":  "2026-11-26T14:43:48Z"
                     }
                 ]
 }
