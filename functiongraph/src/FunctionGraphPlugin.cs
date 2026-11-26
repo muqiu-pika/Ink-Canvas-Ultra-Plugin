@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using Ink_Canvas.Plugins;
 
 namespace Ink_Canvas.Plugins.FunctionGraph
@@ -29,7 +30,7 @@ namespace Ink_Canvas.Plugins.FunctionGraph
             {
                 Id = "ink-canvas.function-graph",
                 Name = "函数绘图",
-                Version = "1.3.1"
+                Version = "1.3.3"
             };
 
             try
@@ -67,13 +68,14 @@ namespace Ink_Canvas.Plugins.FunctionGraph
         /// <summary>工具按钮：字体「ƒ」样式，前景色随宿主面板主题（继承宿主行级 TextElement.Foreground）。</summary>
         private UIElement BuildToolButton()
         {
-            // 用固定 18x30 的 Viewbox 包裹，元素总宽约 20px——与所在行内空位同宽，
-            // 避免把该行撑成最宽行（会把面板内容整体缩小、底部留空）
+            // 与「图形」面板内置图标一致：26×26 的方形单元格，字形在其中居中。
+            // 宿主统一网格（ApplyShapeGrid）会按同一规则摆放所有图标，尺寸/行列严格对齐。
             var text = new TextBlock
             {
                 Text = "ƒ",
-                FontSize = 30,
+                FontSize = 26,
                 FontWeight = FontWeights.Bold,
+                HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center
                 // Foreground 不设置：由宿主工具行通过 TextElement.Foreground 继承主题色
             };
@@ -81,14 +83,16 @@ namespace Ink_Canvas.Plugins.FunctionGraph
             var glyph = new Viewbox
             {
                 Child = text,
-                Width = 18,
-                Height = 30
+                Width = 26,
+                Height = 26,
+                Stretch = Stretch.Uniform
             };
 
             var border = new Border
             {
+                Width = 26,
+                Height = 26,
                 Child = glyph,
-                Margin = new Thickness(1, 6, 1, 6),
                 Background = Brushes.Transparent,
                 Cursor = Cursors.Hand,
                 ToolTip = "函数：手写 f(x) 并在画布上放置函数图像"
@@ -115,7 +119,73 @@ namespace Ink_Canvas.Plugins.FunctionGraph
                 _toolTouchPressing = false;
                 OpenGraphWindow();
             };
+
+            // 宿主只会把工具追加到面板末行；这里在挂载后主动归位到第一横排末尾。
+            border.Loaded += (s, e) =>
+            {
+                if (Environment.GetEnvironmentVariable("ICU_FUNCTION_NO_MOVE") == "1") return;
+                MoveToRow(border, 0, 0);
+            };
             return border;
+        }
+
+        // ===== 归位到「图形」面板第一横排末尾 =====
+
+        /// <summary>
+        /// 把工具从宿主追加的末行移动到指定行（rowIndex，0 起）的最右端。
+        /// 面板结构由 XAML 预定义，前三行始终存在；仍带短时重试以兼容面板晚就绪。
+        /// 移动后若原行变空则一并移除，并异步触发宿主重算面板尺寸（Loaded 处于布局 pass 内，不可同步 Measure）。
+        /// </summary>
+        private void MoveToRow(FrameworkElement self, int rowIndex, int attempt)
+        {
+            try
+            {
+                if (_host == null) return;
+                if (!(self.Parent is Panel currentRow)) return;
+                if (!(currentRow.Parent is Panel panel)) return;
+
+                if (rowIndex >= panel.Children.Count)
+                {
+                    if (attempt < 50) ScheduleRowMove(self, rowIndex, attempt + 1);
+                    return;
+                }
+                if (!(panel.Children[rowIndex] is Panel targetRow)) return;
+
+                bool alreadyAtEnd = ReferenceEquals(targetRow, currentRow)
+                    && currentRow.Children.Count > 0
+                    && ReferenceEquals(currentRow.Children[currentRow.Children.Count - 1], self);
+                if (alreadyAtEnd) return;
+
+                currentRow.Children.Remove(self);
+                targetRow.Children.Add(self);
+
+                // 宿主为插件新建的行若因此变空，移除它，避免面板残留空行
+                if (currentRow.Children.Count == 0 && !ReferenceEquals(currentRow, targetRow))
+                {
+                    panel.Children.Remove(currentRow);
+                }
+
+                self.Dispatcher.BeginInvoke((Action)(() =>
+                {
+                    try { _host.RefreshShapeToolLayout(); }
+                    catch { }
+                }), DispatcherPriority.Background);
+            }
+            catch (Exception ex)
+            {
+                _host?.Log("函数工具归位失败: " + ex.Message, PluginLogLevel.Warning);
+            }
+        }
+
+        private void ScheduleRowMove(FrameworkElement self, int rowIndex, int attempt)
+        {
+            var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+            timer.Tick += (s, e) =>
+            {
+                timer.Stop();
+                MoveToRow(self, rowIndex, attempt);
+            };
+            timer.Start();
         }
 
         private void OpenGraphWindow()
