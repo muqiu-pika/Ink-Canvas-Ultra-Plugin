@@ -82,6 +82,15 @@ namespace Ink_Canvas.Plugins.Polygon
             new List<KeyValuePair<Rect, SegmentKind>>();
         private readonly List<Border> _kindButtons = new List<Border>();
 
+        // 夹角 / 圆心角提示（只读显示，不参与命中）
+        private Border _angleBadge;
+        private TextBlock _angleText;
+
+        // 定长模式：每段按首段长度绘制，闭合偏差过大时自动修正为正多边形
+        private bool _fixedSideLength;
+        private Border _fixedToggleButton;
+        private Rect _fixedToggleRect = Rect.Empty;
+
         /// <summary>绘制会话结束时触发一次（无论闭合、取消还是模式切换保存）。</summary>
         public event EventHandler Finished;
 
@@ -139,7 +148,9 @@ namespace Ink_Canvas.Plugins.Polygon
 
             EnsureTempLayer();
             ShowGrid();
-            _host.ShowNotification("多边形：点击选择起点，松开后固定；Esc 取消");
+            _host.ShowNotification(_fixedSideLength
+                ? "多边形：定长已开启，点击选择起点；Esc 取消"
+                : "多边形：点击选择起点，松开后固定；Esc 取消");
         }
 
         /// <summary>静默取消（插件重启会话 / 卸载时调用，不弹通知）。</summary>
@@ -266,9 +277,20 @@ namespace Ink_Canvas.Plugins.Polygon
             }
             catch { }
 
+            Point target = ConstrainPoint(point);
             EnsurePendingDot();
-            UpdatePendingDot(point);
-            UpdatePreview(point);
+            UpdatePendingDot(target);
+            if (_awaitingArcMid)
+            {
+                // 圆弧中点调整阶段：几何本身已按新中点重绘，这里不能再画
+                // “最后一点→光标”的待定段，否则拖动中会多出一条多余的直线。
+                RemovePreview();
+                UpdateArcCentralAngle();
+            }
+            else
+            {
+                UpdatePreview(target);
+            }
             e.Handled = true;
         }
 
@@ -284,16 +306,20 @@ namespace Ink_Canvas.Plugins.Polygon
             }
             _lastMoveUtc = DateTime.UtcNow;
 
-            UpdatePendingDot(point);
+            Point target = ConstrainPoint(point);
+            UpdatePendingDot(target);
             if (_awaitingArcMid)
             {
                 // 拖动调整圆弧中点：实时以光标位置重绘该弧
+                RemovePreview();
                 _arcMids[_arcSegmentIndex] = point;
                 RedrawGeometry(false);
+                UpdateArcCentralAngle();
             }
             else
             {
-                UpdatePreview(point);
+                UpdatePreview(target);
+                UpdateStraightAngle(target);
             }
             e.Handled = true;
         }
@@ -306,6 +332,11 @@ namespace Ink_Canvas.Plugins.Polygon
             {
                 _pressedInsidePopup = false;
                 e.Handled = true;
+                if (_fixedToggleRect.Contains(point))
+                {
+                    ToggleFixedSideLength();
+                    return;
+                }
                 SegmentKind? kind = GetKindAtPoint(point);
                 if (kind.HasValue) SelectKind(kind.Value);
                 return;
@@ -325,12 +356,14 @@ namespace Ink_Canvas.Plugins.Polygon
 
             RemovePendingDot();
             RemovePreview();
-            CommitPoint(point);
+            HideAngleBadge();
+            // 原始落点用于判断闭合，约束后的点用于实际落点
+            CommitPoint(ConstrainPoint(point), point);
         }
 
         // ===== 取点与闭合 =====
 
-        private void CommitPoint(Point point)
+        private void CommitPoint(Point point, Point rawPoint)
         {
             if (_finished) return;
 
@@ -341,13 +374,14 @@ namespace Ink_Canvas.Plugins.Polygon
                 _awaitingArcMid = false;
                 _arcSegmentIndex = -1;
                 AddFixedDot(point);
+                ShowKindPopup(point);
                 RedrawGeometry(false);
                 _host.ShowNotification("圆弧中点已固定，继续选择下一个点");
                 return;
             }
 
-            // ② 落点吸附到起点：闭合多边形
-            if (_points.Count >= 2 && Distance(point, _points[0]) <= CloseSnapRadius)
+            // ② 落点吸附到起点：闭合多边形（用原始落点判断，定长约束不应影响闭合判定）
+            if (_points.Count >= 2 && Distance(rawPoint, _points[0]) <= CloseSnapRadius)
             {
                 int closingIndex = _points.Count - 1;
                 if (_kinds[closingIndex] == SegmentKind.Arc && !_arcMids.ContainsKey(closingIndex))
@@ -360,8 +394,24 @@ namespace Ink_Canvas.Plugins.Polygon
                     _host.ShowNotification("圆弧：请点击调整中点，随后再次点击起点闭合");
                     return;
                 }
+
+                // 定长模式：最后一笔回不到起点（与首段长度不符）时，自动修正为正多边形
+                bool corrected = false;
+                if (_fixedSideLength)
+                {
+                    double side = Distance(_points[0], _points[1]);
+                    double closing = Distance(_points[closingIndex], _points[0]);
+                    double tolerance = Math.Max(2.5, side * 0.06);
+                    if (side > 0.001 && Math.Abs(closing - side) > tolerance)
+                    {
+                        corrected = RebuildAsRegularPolygon();
+                    }
+                }
+
                 RedrawGeometry(true);
-                _host.ShowNotification("多边形已闭合");
+                _host.ShowNotification(corrected
+                    ? "已修正为正 " + _points.Count + " 边形并闭合"
+                    : "多边形已闭合");
                 Finish(true, null);
                 return;
             }
@@ -371,10 +421,11 @@ namespace Ink_Canvas.Plugins.Polygon
             _points.Add(point);
             _kinds.Add(_currentKind);
             AddFixedDot(point);
+            // 线型选项框始终跟随「最后一个已固定的点」，画长边时随手切换下一段线型
+            ShowKindPopup(point);
 
             if (isFirst)
             {
-                ShowKindPopup(point);
                 _host.ShowNotification("多边形：选择线型，然后点击下一个点（松开后固定）");
                 RedrawGeometry(false);
                 return;
@@ -664,45 +715,76 @@ namespace Ink_Canvas.Plugins.Polygon
 
         // ===== 起点线型选项框（无边框、白底） =====
 
-        private void ShowKindPopup(Point start)
+        /// <summary>
+        /// 显示/移动线型选项框。首次调用时创建，之后只重新定位——
+        /// 位置始终贴着「最后一个已固定的点」，随取点过程逐步前移。
+        /// </summary>
+        private void ShowKindPopup(Point anchor)
         {
             try
             {
                 EnsureTempLayer();
-                _kindButtons.Clear();
-                _kindRects.Clear();
 
-                var stack = new StackPanel { Orientation = Orientation.Horizontal };
-                foreach (SegmentKind kind in new[] { SegmentKind.Arc, SegmentKind.Line, SegmentKind.Dashed })
+                if (_kindPopup == null)
                 {
-                    var button = new Border
+                    _kindButtons.Clear();
+                    _kindRects.Clear();
+
+                    var stack = new StackPanel { Orientation = Orientation.Horizontal };
+                    foreach (SegmentKind kind in new[] { SegmentKind.Arc, SegmentKind.Line, SegmentKind.Dashed })
+                    {
+                        var button = new Border
+                        {
+                            Background = Brushes.Transparent,
+                            Padding = new Thickness(5, 2, 5, 2),
+                            Child = new TextBlock
+                            {
+                                Text = KindName(kind),
+                                FontSize = 12,
+                                Foreground = Brushes.Black
+                            },
+                            Tag = kind
+                        };
+                        _kindButtons.Add(button);
+                        stack.Children.Add(button);
+                    }
+
+                    // 分隔线 + 定长开关
+                    stack.Children.Add(new Border
+                    {
+                        Width = 1,
+                        Height = 14,
+                        Margin = new Thickness(4, 0, 4, 0),
+                        Background = new SolidColorBrush(Color.FromRgb(0xDD, 0xDD, 0xDD))
+                    });
+
+                    _fixedToggleButton = new Border
                     {
                         Background = Brushes.Transparent,
                         Padding = new Thickness(5, 2, 5, 2),
                         Child = new TextBlock
                         {
-                            Text = KindName(kind),
+                            Text = "定长",
                             FontSize = 12,
                             Foreground = Brushes.Black
-                        },
-                        Tag = kind
+                        }
                     };
-                    _kindButtons.Add(button);
-                    stack.Children.Add(button);
+                    stack.Children.Add(_fixedToggleButton);
+
+                    _kindPopup = new Border
+                    {
+                        Background = Brushes.White,
+                        BorderThickness = new Thickness(0), // 无边框、白底
+                        Padding = new Thickness(4, 2, 4, 2),
+                        CornerRadius = new CornerRadius(2),
+                        Child = stack,
+                        IsHitTestVisible = false // 命中由画布 Preview 事件按坐标手算（鼠标/触摸统一）
+                    };
+                    Panel.SetZIndex(_kindPopup, 9700);
+                    _tempLayer.Children.Add(_kindPopup);
                 }
 
-                _kindPopup = new Border
-                {
-                    Background = Brushes.White,
-                    BorderThickness = new Thickness(0), // 无边框、白底
-                    Padding = new Thickness(4, 2, 4, 2),
-                    CornerRadius = new CornerRadius(2),
-                    Child = stack,
-                    IsHitTestVisible = false // 命中由画布 Preview 事件按坐标手算（鼠标/触摸统一）
-                };
-                Panel.SetZIndex(_kindPopup, 9700);
-                _tempLayer.Children.Add(_kindPopup);
-                PositionKindPopup(start);
+                PositionKindPopup(anchor);
                 UpdateKindHighlight();
             }
             catch { }
@@ -738,13 +820,21 @@ namespace Ink_Canvas.Plugins.Polygon
                         new Rect(x, y, bw, bh), (SegmentKind)button.Tag));
                     x += bw;
                 }
+
+                if (_fixedToggleButton != null)
+                {
+                    x += 9; // 分隔线：1px 宽 + 左右各 4px 边距
+                    _fixedToggleButton.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                    _fixedToggleRect = new Rect(x, y,
+                        _fixedToggleButton.DesiredSize.Width, _fixedToggleButton.DesiredSize.Height);
+                }
             }
             catch { }
         }
 
         private bool IsInsideKindPopup(Point p)
         {
-            return GetKindAtPoint(p).HasValue;
+            return GetKindAtPoint(p).HasValue || _fixedToggleRect.Contains(p);
         }
 
         private SegmentKind? GetKindAtPoint(Point p)
@@ -766,6 +856,251 @@ namespace Ink_Canvas.Plugins.Polygon
                     ? new SolidColorBrush(Color.FromRgb(216, 234, 255))
                     : Brushes.Transparent;
             }
+
+            if (_fixedToggleButton != null)
+            {
+                _fixedToggleButton.Background = _fixedSideLength
+                    ? new SolidColorBrush(Color.FromRgb(216, 234, 255))
+                    : Brushes.Transparent;
+            }
+        }
+
+        private void ToggleFixedSideLength()
+        {
+            if (_finished) return;
+            _fixedSideLength = !_fixedSideLength;
+            UpdateKindHighlight();
+
+            if (!_fixedSideLength)
+            {
+                _host.ShowNotification("定长已关闭，恢复自由长度");
+                return;
+            }
+
+            double side = _points.Count >= 2 ? Distance(_points[0], _points[1]) : 0;
+            _host.ShowNotification(side > 0
+                ? "定长已开启：每段按首段长度 " + ((int)Math.Round(side)) + " 绘制"
+                : "定长已开启：先画第一段确定边长");
+        }
+
+        /// <summary>
+        /// 定长模式下把待定点约束到「距上一点等于首段长度」的位置；
+        /// 靠近起点时直接吸附回起点，让闭合落点一目了然。
+        /// </summary>
+        private Point ConstrainPoint(Point cursor)
+        {
+            if (!_fixedSideLength || _awaitingArcMid) return cursor;
+            if (_points.Count < 2) return cursor;
+            if (Distance(cursor, _points[0]) <= CloseSnapRadius) return _points[0];
+
+            double side = Distance(_points[0], _points[1]);
+            if (side <= 0.001) return cursor;
+
+            Point last = _points[_points.Count - 1];
+            Vector direction = cursor - last;
+            if (direction.Length < 0.001) return cursor;
+            direction.Normalize();
+            return last + direction * side;
+        }
+
+        /// <summary>
+        /// 定长模式闭合时，若最后一笔因累积误差回不到起点（长度与首段不符），
+        /// 以首段为基准把已画点重排成正 n 边形（n = 已固定点数），保证首尾精确闭合。
+        /// </summary>
+        private bool RebuildAsRegularPolygon()
+        {
+            int n = _points.Count;
+            if (n < 3) return false;
+
+            // 圆弧段依赖各自的中点，重排顶点会让弧失真，有弧时不修正
+            foreach (SegmentKind kind in _kinds)
+            {
+                if (kind == SegmentKind.Arc) return false;
+            }
+
+            double side = Distance(_points[0], _points[1]);
+            if (side <= 0.001) return false;
+
+            // 以首段方向为基准，按已画点的转向依次旋转外角 2π/n
+            double turn = 2.0 * Math.PI / n;
+            Vector first = _points[1] - _points[0];
+            Vector second = _points[2] - _points[1];
+            double cross = first.X * second.Y - first.Y * second.X;
+            double direction = cross >= 0 ? 1.0 : -1.0;
+
+            var rebuilt = new List<Point>(n)
+            {
+                _points[0],
+                _points[1]
+            };
+            for (int i = 2; i < n; i++)
+            {
+                Point previous = rebuilt[i - 2];
+                Point current = rebuilt[i - 1];
+                Vector step = current - previous;
+                step.Normalize();
+                double angle = Math.Atan2(step.Y, step.X) + direction * turn;
+                rebuilt.Add(new Point(
+                    current.X + Math.Cos(angle) * side,
+                    current.Y + Math.Sin(angle) * side));
+            }
+
+            _points.Clear();
+            _points.AddRange(rebuilt);
+
+            foreach (int index in new List<int>(_arcMids.Keys))
+            {
+                if (index + 1 < _points.Count)
+                    _arcMids[index] = Midpoint(_points[index], _points[index + 1]);
+            }
+
+            ClearFixedDots();
+            foreach (Point vertex in _points) AddFixedDot(vertex);
+            return true;
+        }
+
+        private void ClearFixedDots()
+        {
+            if (_tempLayer != null)
+            {
+                foreach (UIElement dot in _fixedDots) _tempLayer.Children.Remove(dot);
+            }
+            _fixedDots.Clear();
+        }
+
+        // ===== 夹角 / 圆心角提示 =====
+
+        /// <summary>
+        /// 已固定线段与「最后一点→光标」之间的夹角。
+        /// 圆弧段在选定中点之前同样按直线（弦）计算，便于先看折线夹角。
+        /// </summary>
+        private void UpdateStraightAngle(Point cursor)
+        {
+            if (_points.Count < 2)
+            {
+                HideAngleBadge();
+                return;
+            }
+
+            Point vertex = _points[_points.Count - 1];
+            Point previous = _points[_points.Count - 2];
+            Vector back = previous - vertex;
+            Vector forward = cursor - vertex;
+            if (back.Length < 1.0 || forward.Length < 1.0)
+            {
+                HideAngleBadge();
+                return;
+            }
+
+            back.Normalize();
+            forward.Normalize();
+            double dot = Math.Max(-1.0, Math.Min(1.0, back.X * forward.X + back.Y * forward.Y));
+            double degrees = Math.Acos(dot) * 180.0 / Math.PI;
+
+            // 标签放在角平分线外侧，避开顶点与选项框
+            Vector bisector = back + forward;
+            if (bisector.Length < 0.001) bisector = new Vector(-back.Y, back.X);
+            bisector.Normalize();
+
+            ShowAngleBadge(((int)Math.Round(degrees)).ToString() + "°", vertex + bisector * 40.0);
+        }
+
+        /// <summary>拖动圆弧中点时显示的圆心角（弧的实际跨度，优弧大于 180°）。</summary>
+        private void UpdateArcCentralAngle()
+        {
+            if (_arcSegmentIndex < 0 || _arcSegmentIndex >= _points.Count)
+            {
+                HideAngleBadge();
+                return;
+            }
+
+            Point start = _points[_arcSegmentIndex];
+            Point end = _arcSegmentIndex + 1 < _points.Count ? _points[_arcSegmentIndex + 1] : _points[0];
+            Point mid;
+            if (!_arcMids.TryGetValue(_arcSegmentIndex, out mid))
+            {
+                HideAngleBadge();
+                return;
+            }
+
+            Point center;
+            double radius;
+            bool clockwise;
+            double sweep;
+            if (!TryComputeArc(start, mid, end, out center, out radius, out clockwise, out sweep))
+            {
+                HideAngleBadge();
+                return;
+            }
+
+            double degrees = sweep * 180.0 / Math.PI;
+            if (degrees < 0.5 || degrees > 359.5)
+            {
+                HideAngleBadge();
+                return;
+            }
+
+            // 标签放在弧外侧，避免压住正在拖动的白点
+            Vector outward = mid - center;
+            if (outward.Length < 0.001)
+            {
+                HideAngleBadge();
+                return;
+            }
+            outward.Normalize();
+            ShowAngleBadge(((int)Math.Round(degrees)).ToString() + "°", mid + outward * 34.0);
+        }
+
+        private void ShowAngleBadge(string text, Point anchor)
+        {
+            try
+            {
+                EnsureTempLayer();
+                if (_angleBadge == null)
+                {
+                    _angleText = new TextBlock
+                    {
+                        FontSize = 12,
+                        Foreground = Brushes.Black
+                    };
+                    _angleBadge = new Border
+                    {
+                        Background = Brushes.White,
+                        BorderThickness = new Thickness(0),
+                        Padding = new Thickness(5, 1, 5, 1),
+                        CornerRadius = new CornerRadius(2),
+                        Child = _angleText,
+                        IsHitTestVisible = false
+                    };
+                    Panel.SetZIndex(_angleBadge, 9700);
+                    _tempLayer.Children.Add(_angleBadge);
+                }
+
+                _angleText.Text = text;
+                _angleBadge.Visibility = Visibility.Visible;
+                _angleBadge.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+
+                double width = _angleBadge.DesiredSize.Width;
+                double height = _angleBadge.DesiredSize.Height;
+                double left = anchor.X - width / 2.0;
+                double top = anchor.Y - height / 2.0;
+                double canvasWidth = _canvas.ActualWidth;
+                double canvasHeight = _canvas.ActualHeight;
+
+                if (left < 0) left = 0;
+                if (left + width > canvasWidth) left = Math.Max(0, canvasWidth - width);
+                if (top < 0) top = 0;
+                if (top + height > canvasHeight) top = Math.Max(0, canvasHeight - height);
+
+                WpfCanvas.SetLeft(_angleBadge, left);
+                WpfCanvas.SetTop(_angleBadge, top);
+            }
+            catch { }
+        }
+
+        private void HideAngleBadge()
+        {
+            if (_angleBadge != null) _angleBadge.Visibility = Visibility.Collapsed;
         }
 
         // ===== 几何绘制（正式内容，颜色实时跟随墨迹选项） =====
@@ -856,21 +1191,51 @@ namespace Ink_Canvas.Plugins.Polygon
         /// <summary>过三点（起点、中点、终点）的圆弧；三点共线时退化为直线。</summary>
         private static Geometry BuildArcGeometry(Point a, Point mid, Point b)
         {
+            Point center;
+            double radius;
+            bool clockwise;
+            double sweep;
+            if (!TryComputeArc(a, mid, b, out center, out radius, out clockwise, out sweep))
+                return new LineGeometry(a, b);
+
+            var figure = new PathFigure { StartPoint = a, IsClosed = false };
+            figure.Segments.Add(new ArcSegment
+            {
+                Point = b,
+                Size = new Size(radius, radius),
+                IsLargeArc = sweep > Math.PI,
+                SweepDirection = clockwise ? SweepDirection.Clockwise : SweepDirection.Counterclockwise,
+                RotationAngle = 0
+            });
+            return new PathGeometry(new[] { figure });
+        }
+
+        /// <summary>
+        /// 由弧上三点求圆心、半径、方向与实际跨度（弧度）。
+        /// 三点共线或半径过大时返回 false（调用方退化为直线）。
+        /// </summary>
+        private static bool TryComputeArc(Point a, Point mid, Point b,
+            out Point center, out double radius, out bool clockwise, out double sweep)
+        {
+            center = new Point();
+            radius = 0;
+            clockwise = true;
+            sweep = 0;
+
             double x = a.X, y = a.Y;
             double x2 = mid.X, y2 = mid.Y;
             double x3 = b.X, y3 = b.Y;
 
             double denom = 2.0 * (x * (y3 - y2) + x3 * (y2 - y) + x2 * (y - y3));
-            if (Math.Abs(denom) < 0.0001) return new LineGeometry(a, b);
+            if (Math.Abs(denom) < 0.0001) return false;
 
             double sq1 = x * x + y * y;
             double sq2 = x3 * x3 + y3 * y3;
             double sq3 = x2 * x2 + y2 * y2;
             double cx = (sq1 * (y3 - y2) + sq2 * (y2 - y) + sq3 * (y - y3)) / denom;
             double cy = (sq1 * (x2 - x3) + sq2 * (x - x2) + sq3 * (x3 - x)) / denom;
-            double radius = Math.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy));
-            if (double.IsNaN(radius) || double.IsInfinity(radius) || radius > 100000.0)
-                return new LineGeometry(a, b);
+            double r = Math.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy));
+            if (double.IsNaN(r) || double.IsInfinity(r) || r > 100000.0) return false;
 
             double angleStart = Math.Atan2(y - cy, x - cx);
             double angleEnd = Math.Atan2(y3 - cy, x3 - cx);
@@ -884,19 +1249,14 @@ namespace Ink_Canvas.Plugins.Polygon
             };
 
             double sweepToEnd = normalize(angleEnd - angleStart);
-            bool clockwise = normalize(angleMid - angleStart) <= sweepToEnd + 1e-6;
-            double sweep = clockwise ? sweepToEnd : normalize(angleStart - angleEnd);
+            bool cw = normalize(angleMid - angleStart) <= sweepToEnd + 1e-6;
+            double s = cw ? sweepToEnd : normalize(angleStart - angleEnd);
 
-            var figure = new PathFigure { StartPoint = a, IsClosed = false };
-            figure.Segments.Add(new ArcSegment
-            {
-                Point = b,
-                Size = new Size(radius, radius),
-                IsLargeArc = sweep > Math.PI,
-                SweepDirection = clockwise ? SweepDirection.Clockwise : SweepDirection.Counterclockwise,
-                RotationAngle = 0
-            });
-            return new PathGeometry(new[] { figure });
+            center = new Point(cx, cy);
+            radius = r;
+            clockwise = cw;
+            sweep = s;
+            return true;
         }
 
         // ===== 收尾 =====
@@ -971,6 +1331,10 @@ namespace Ink_Canvas.Plugins.Polygon
             _kindPopup = null;
             _kindButtons.Clear();
             _kindRects.Clear();
+            _angleBadge = null;
+            _angleText = null;
+            _fixedToggleButton = null;
+            _fixedToggleRect = Rect.Empty;
 
             try { HideGrid(); } catch { }
 
