@@ -277,11 +277,11 @@
                     },
                     {
                         "id":  "ink-canvas.polygon",
-                        "name":  "多边形绘制",
-                        "version":  "1.3.0",
+                        "name":  "多边形与立体图形",
+                        "version":  "1.4.0",
                         "gitRef":  "main",
                         "author":  "muqiu",
-                        "description":  "在「图形」面板顶部新增一竖列工具（浮动栏与白板栏均可用）：多边形与立体图形。多边形支持依次取点绘制轮廓，取点过程中在最后一个已固定点旁切换圆弧/直线/虚线，并实时显示夹角与圆心角；可选「定长」按首段长度绘制，闭合偏差过大时自动修正为正多边形。已固定点黑色、拖动点白色，点回起点闭合并插入画布；立体图形为入口占位。图标为矢量绘制，尺寸与内置图标一致。",
+                        "description":  "在「图形」面板新增「多边形」与「立体图形」两个工具项（浮动栏与白板栏均可用），图标矢量绘制、尺寸与内置图标一致。多边形支持依次取点绘制轮廓，取点时在最后一个已固定点旁切换圆弧/直线/虚线，并实时显示夹角与圆心角；可选「定长」按首段长度绘制，闭合偏差过大时自动修正为正多边形。立体图形支持底面优先的柱体、锥体、棱台与球：先画一笔封闭底面（圆/椭圆或任意多边形），识别后自动规整底面轮廓并回写画布，再选类型、拖拽定高，生成虚实线正确的教科书线稿，可撤销。",
                         "tags":  [
                                      "shape",
                                      "polygon",
@@ -290,17 +290,17 @@
                                  ],
                         "category":  "teaching",
                         "minHostVersion":  "26.11.1",
-                        "size":  24055,
+                        "size":  40692,
                         "icon":  "⬟",
                         "downloadUrl":  "https://cdn.jsdelivr.net/gh/muqiu-pika/Ink-Canvas-Ultra-Plugin@main/polygon.icplugin",
                         "fallbackUrl":  "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/raw/main/polygon.icplugin",
                         "checksum":  {
                                          "algorithm":  "SHA256",
-                                         "value":  "3A7A5F16CAA77B3A8B2BE77E09681BF4AF9D43C282E334033E5AC9AC6B644DF5"
+                                         "value":  "394A34D345693D7FA9B007340C1E3FB131E63ACED4F70218208593C543A7F48D"
                                      },
                         "changelogUrl":  "https://plugin.muqiu.eu.org/v1/plugins/polygon/changelog.md",
                         "homepage":  "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/tree/main/polygon",
-                        "releasedAt":  "2026-11-27T04:46:36Z"
+                        "releasedAt":  "2026-11-29T18:51:34Z"
                     }
                 ]
 }

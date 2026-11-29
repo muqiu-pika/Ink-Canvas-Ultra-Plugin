@@ -28,6 +28,7 @@ namespace Ink_Canvas.Plugins.Polygon
 
         private IPluginHost _host;
         private PolygonDrawingController _drawing;
+        private SolidDrawingController _solidDrawing;
         private DateTime _lastPolygonActivationUtc = DateTime.MinValue;
         private DateTime _lastSolidActivationUtc = DateTime.MinValue;
         private bool _polygonPressing;
@@ -39,12 +40,12 @@ namespace Ink_Canvas.Plugins.Polygon
             Manifest = new PluginManifest
             {
                 Id = "ink-canvas.polygon",
-                Name = "多边形绘制",
-                Version = "1.3.0",
+                Name = "多边形与立体图形",
+                Version = "1.4.0",
                 Author = "muqiu",
                 Description = "在「图形」面板新增「多边形」与「立体图形」工具项（浮动栏与白板栏同时生效）。" +
                               "多边形支持依次取点绘制折线/虚线/圆弧轮廓，实时显示夹角与圆心角，可选择定长按首段长度绘制并在闭合偏差时自动修正为正多边形；" +
-                              "立体图形暂为占位入口。卸载插件后「图形」面板恢复原样。"
+                              "立体图形支持底面优先的柱体、锥体、圆台与球：先画一笔封闭底面（圆或任意多边形），选择类型后拖拽定高，生成教科书线稿（隐藏棱虚线、可撤销）。卸载插件后「图形」面板恢复原样。"
             };
 
             try
@@ -100,7 +101,7 @@ namespace Ink_Canvas.Plugins.Polygon
         private UIElement BuildSolidTool()
         {
             var button = MakeButton(BuildSolidGlyph(),
-                "立体图形：功能开发中（入口占位）",
+                "立体图形：画一笔封闭底面（圆/多边形），选柱体/锥体后拖拽定高",
                 OnSolidPressed, OnSolidReleased);
             AttachRowPlacement(button, SolidRowIndex);
             return button;
@@ -353,7 +354,7 @@ namespace Ink_Canvas.Plugins.Polygon
         {
             if (!_solidPressing) return;
             _solidPressing = false;
-            ActivateSolidPlaceholder();
+            ActivateSolid();
         }
 
         private void ActivatePolygon()
@@ -394,14 +395,41 @@ namespace Ink_Canvas.Plugins.Polygon
             }
         }
 
-        private void ActivateSolidPlaceholder()
+        private void ActivateSolid()
         {
             DateTime now = DateTime.UtcNow;
             if (now - _lastSolidActivationUtc < TimeSpan.FromMilliseconds(600)) return;
             _lastSolidActivationUtc = now;
 
-            _host?.ShowNotification("立体图形：功能开发中（入口占位）");
-        }
+            try
+            {
+                // 上一段会话未结束时先安全收尾，避免两套输入钩子并存
+                if (_solidDrawing != null)
+                {
+                    _solidDrawing.Cancel();
+                    _solidDrawing = null;
+                }
 
+                if (_host.GetInkCanvas() == null)
+                {
+                    _host.ShowNotification("立体图形：当前画布不可用");
+                    return;
+                }
+
+                _solidDrawing = new SolidDrawingController(_host);
+                SolidDrawingController finishedSource = _solidDrawing;
+                _solidDrawing.Finished += (s, e) =>
+                {
+                    if (ReferenceEquals(_solidDrawing, finishedSource)) _solidDrawing = null;
+                };
+                _solidDrawing.Start();
+            }
+            catch (Exception ex)
+            {
+                _host.Log("立体图形：启动失败 " + ex, PluginLogLevel.Error);
+                _host.ShowNotification("立体图形：启动失败（" + ex.Message + "）");
+                _solidDrawing = null;
+            }
+        }
     }
 }
