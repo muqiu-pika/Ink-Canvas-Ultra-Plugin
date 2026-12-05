@@ -1,4 +1,4 @@
-﻿{
+{
     "apiVersion":  "1.2",
     "lastUpdated":  "2026-11-27T04:46:36Z",
     "market":  {
@@ -278,7 +278,7 @@
                     {
                         "id":  "ink-canvas.polygon",
                         "name":  "多边形与立体图形",
-                        "version":  "1.4.0",
+                        "version":  "1.15.1",
                         "gitRef":  "main",
                         "author":  "muqiu",
                         "description":  "在「图形」面板新增「多边形」与「立体图形」两个工具项（浮动栏与白板栏均可用），图标矢量绘制、尺寸与内置图标一致。多边形支持依次取点绘制轮廓，取点时在最后一个已固定点旁切换圆弧/直线/虚线，并实时显示夹角与圆心角；可选「定长」按首段长度绘制，闭合偏差过大时自动修正为正多边形。立体图形支持底面优先的柱体、锥体、棱台与球：先画一笔封闭底面（圆/椭圆或任意多边形），识别后自动规整底面轮廓并回写画布，再选类型、拖拽定高，生成虚实线正确的教科书线稿，可撤销。",
@@ -289,18 +289,18 @@
                                      "teaching"
                                  ],
                         "category":  "teaching",
-                        "minHostVersion":  "26.11.1",
-                        "size":  40692,
+                        "minHostVersion":  "26.11.3",
+                        "size":  55723,
                         "icon":  "⬟",
                         "downloadUrl":  "https://cdn.jsdelivr.net/gh/muqiu-pika/Ink-Canvas-Ultra-Plugin@main/polygon.icplugin",
                         "fallbackUrl":  "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/raw/main/polygon.icplugin",
                         "checksum":  {
                                          "algorithm":  "SHA256",
-                                         "value":  "394A34D345693D7FA9B007340C1E3FB131E63ACED4F70218208593C543A7F48D"
+                                         "value":  "1DFEAFF35F78DCFCB8FF9B3560728DCF80D5C5940527A6EC059DFC06E95789B5"
                                      },
                         "changelogUrl":  "https://plugin.muqiu.eu.org/v1/plugins/polygon/changelog.md",
                         "homepage":  "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/tree/main/polygon",
-                        "releasedAt":  "2026-11-29T18:51:34Z"
+                        "releasedAt":  "2026-12-04T01:35:00Z"
                     }
                 ]
 }
