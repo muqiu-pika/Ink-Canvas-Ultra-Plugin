@@ -41,11 +41,14 @@ namespace Ink_Canvas.Plugins.Polygon
             {
                 Id = "ink-canvas.polygon",
                 Name = "多边形与立体图形",
-                Version = "1.4.0",
+                Version = "1.15.1",
                 Author = "muqiu",
                 Description = "在「图形」面板新增「多边形」与「立体图形」工具项（浮动栏与白板栏同时生效）。" +
-                              "多边形支持依次取点绘制折线/虚线/圆弧轮廓，实时显示夹角与圆心角，可选择定长按首段长度绘制并在闭合偏差时自动修正为正多边形；" +
-                              "立体图形支持底面优先的柱体、锥体、圆台与球：先画一笔封闭底面（圆或任意多边形），选择类型后拖拽定高，生成教科书线稿（隐藏棱虚线、可撤销）。卸载插件后「图形」面板恢复原样。"
+                              "多边形线型为直线/圆弧两选一 + 独立虚线开关，仍支持夹角提示与定长；圆弧确定终点后立即以最终样式显示并出现中点手柄，靠近起点自动吸附，点起点一次闭合（最后一笔是圆弧时同样一次闭合，不再需要点两次）。" +
+                              "立体图形所见即所得：逐点取点画底面，选项栏与多边形一致（直线/圆弧 + 虚线，回起点自动闭合）；" +
+                              "再选柱体/锥体/自定义——柱体按住拖动放置与底面同形同大小的实线顶面并按底边实虚连线，" +
+                              "锥体按住拖动选择顶点与底面各点相连，松手固定；自定义在确定底面后直接进入自由绘制，" +
+                              "与多边形一样有直线/圆弧与虚线/实线开关，一笔一笔画棱线（首尾不相连、不闭合，端点自动吸附底面顶点），点「确定」完成。全部为可擦可选可撤销的墨迹。"
             };
 
             try
@@ -101,7 +104,7 @@ namespace Ink_Canvas.Plugins.Polygon
         private UIElement BuildSolidTool()
         {
             var button = MakeButton(BuildSolidGlyph(),
-                "立体图形：画一笔封闭底面（圆/多边形），选柱体/锥体后拖拽定高",
+                "立体图形：逐点画底面（可切圆弧/虚线），再选柱体/锥体/自定义",
                 OnSolidPressed, OnSolidReleased);
             AttachRowPlacement(button, SolidRowIndex);
             return button;
@@ -385,6 +388,8 @@ namespace Ink_Canvas.Plugins.Polygon
                 {
                     if (ReferenceEquals(_drawing, finishedSource)) _drawing = null;
                 };
+                // 进入绘制后收起「图形」面板（用户已钉住时宿主不会收起）
+                try { _host.HideShapePanelIfNotPinned(); } catch { }
                 _drawing.Start();
             }
             catch (Exception ex)
@@ -422,6 +427,8 @@ namespace Ink_Canvas.Plugins.Polygon
                 {
                     if (ReferenceEquals(_solidDrawing, finishedSource)) _solidDrawing = null;
                 };
+                // 进入绘制后收起「图形」面板（用户已钉住时宿主不会收起）
+                try { _host.HideShapePanelIfNotPinned(); } catch { }
                 _solidDrawing.Start();
             }
             catch (Exception ex)
