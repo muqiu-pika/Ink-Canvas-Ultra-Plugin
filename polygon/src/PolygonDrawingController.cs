@@ -35,7 +35,6 @@ namespace Ink_Canvas.Plugins.Polygon
         private enum SegmentKind
         {
             Line,
-            Dashed,
             Arc
         }
 
@@ -43,6 +42,8 @@ namespace Ink_Canvas.Plugins.Polygon
         private const double PendingPointDiameter = 11.0;
         private const double GridStep = 40.0;
         private const double CloseSnapRadius = 14.0;
+        private const double ArcMidHandleDiameter = 13.0;
+        private const double ArcMidGrabRadius = 22.0;
         private const double SuppressMilliseconds = 350.0;
         private const double MoveThrottleMilliseconds = 8.0;
 
@@ -59,14 +60,26 @@ namespace Ink_Canvas.Plugins.Polygon
         private bool _pressedInsidePopup;
         private DateTime _lastMoveUtc = DateTime.MinValue;
         private double _dpiScale = 1.0;
+        /// <summary>最近一次鼠标/笔位置：线型选项框生成时据此决定摆在哪一侧。</summary>
+        private Point _lastCursor;
+        /// <summary>线型选项框锚点（最后一个已固定的点）。</summary>
+        private Point _popupAnchor;
 
         // 取点状态
         private readonly List<Point> _points = new List<Point>();
         private readonly List<SegmentKind> _kinds = new List<SegmentKind>();
+        /// <summary>虚线段索引集合：与线型（直线/圆弧）独立，虚线是个开关而非一种线型。</summary>
+        private readonly HashSet<int> _dashedSegments = new HashSet<int>();
         private readonly Dictionary<int, Point> _arcMids = new Dictionary<int, Point>();
         private SegmentKind _currentKind = SegmentKind.Line;
+        /// <summary>下一段是否画虚线（虚线开关状态），独立于直线/圆弧。</summary>
+        private bool _currentDashed;
         private bool _awaitingArcMid;
         private int _arcSegmentIndex = -1;
+        /// <summary>是否正抓住圆弧中点手柄拖动。</summary>
+        private bool _draggingArcMid;
+        /// <summary>按下已判定为"点起点闭合"：Up 阶段执行闭合（一次点击即闭合）。</summary>
+        private bool _closeOnUp;
 
         // 视觉层：网格（临时）、几何（正式内容）、临时（点/预览/选项框）
         private WpfCanvas _gridOverlay;
@@ -74,6 +87,8 @@ namespace Ink_Canvas.Plugins.Polygon
         private WpfCanvas _tempLayer;
         private readonly List<UIElement> _fixedDots = new List<UIElement>();
         private Ellipse _pendingDot;
+        /// <summary>圆弧中点手柄：确定终点后固定在弧上，用户抓住它拖动调整弧度。</summary>
+        private Ellipse _arcMidHandle;
         private Path _previewPath;
 
         // 起点线型选项框
@@ -90,6 +105,10 @@ namespace Ink_Canvas.Plugins.Polygon
         private bool _fixedSideLength;
         private Border _fixedToggleButton;
         private Rect _fixedToggleRect = Rect.Empty;
+
+        // 虚线开关：独立控制下一段（直线或圆弧）是否画成虚线
+        private Border _dashToggleButton;
+        private Rect _dashToggleRect = Rect.Empty;
 
         /// <summary>绘制会话结束时触发一次（无论闭合、取消还是模式切换保存）。</summary>
         public event EventHandler Finished;
@@ -122,6 +141,8 @@ namespace Ink_Canvas.Plugins.Polygon
 
             _previousEditingMode = _canvas.EditingMode;
             _canvas.EditingMode = InkCanvasEditingMode.None;
+            // 抑制宿主触摸/笔的墨迹预览层，避免拖动取点时同时画出真墨迹
+            try { _host.SetInkPreviewSuppressed(true); } catch { }
 
             _canvas.PreviewMouseDown += OnMouseDown;
             _canvas.PreviewMouseMove += OnMouseMove;
@@ -170,17 +191,25 @@ namespace Ink_Canvas.Plugins.Polygon
                 if (DateTime.Now < _suppressUntil) e.Handled = true;
                 return;
             }
-            if (DateTime.Now < _suppressUntil)
+
+            // 闭合意图（点起点）必须绕过抬笔后的抑制窗口：
+            // 画完最后一段圆弧（拖中点、松手）会设置抑制窗口，紧接着点起点闭合若落在窗口内，
+            // 第一次点击会被吞掉（HandleDown 根本不被调用），表现为"第一次闭合无效、第二次才闭合"。
+            Point p = e.GetPosition(_canvas);
+            bool closeIntent = _points.Count >= 2 && Distance(p, _points[0]) <= CloseSnapRadius;
+
+            if (DateTime.Now < _suppressUntil && !closeIntent)
             {
                 e.Handled = true;
                 return;
             }
-            HandleDown(InputSource.Mouse, e.GetPosition(_canvas), null, e);
+            HandleDown(InputSource.Mouse, p, null, e);
         }
 
         private void OnMouseMove(object sender, MouseEventArgs e)
         {
-            HandleMove(InputSource.Mouse, e.GetPosition(_canvas), null, e);
+            _lastCursor = e.GetPosition(_canvas);
+            HandleMove(InputSource.Mouse, _lastCursor, null, e);
         }
 
         private void OnMouseUp(object sender, MouseButtonEventArgs e)
@@ -201,7 +230,8 @@ namespace Ink_Canvas.Plugins.Polygon
 
         private void OnStylusMove(object sender, StylusEventArgs e)
         {
-            HandleMove(InputSource.Stylus, e.GetPosition(_canvas), null, e);
+            _lastCursor = e.GetPosition(_canvas);
+            HandleMove(InputSource.Stylus, _lastCursor, null, e);
         }
 
         private void OnStylusUp(object sender, StylusEventArgs e)
@@ -222,7 +252,8 @@ namespace Ink_Canvas.Plugins.Polygon
         private void OnTouchMove(object sender, TouchEventArgs e)
         {
             if (_source != InputSource.Touch || !ReferenceEquals(e.TouchDevice, _activeTouchDevice)) return;
-            HandleMove(InputSource.Touch, e.GetTouchPoint(_canvas).Position, e.TouchDevice, e);
+            _lastCursor = e.GetTouchPoint(_canvas).Position;
+            HandleMove(InputSource.Touch, _lastCursor, e.TouchDevice, e);
         }
 
         private void OnTouchUp(object sender, TouchEventArgs e)
@@ -246,6 +277,55 @@ namespace Ink_Canvas.Plugins.Polygon
 
             if (_source != InputSource.None)
             {
+                e.Handled = true;
+                return;
+            }
+
+            // ===== 闭合优先（排在选项框命中与圆弧中点手柄之上的最高优先级）=====
+            // 只要有 >=2 个顶点、且按在起点附近，就一定要闭合，且一次点击即闭合：
+            //   ① 正在调整某段圆弧中点 → 用当前中点定稿（不留"点起点毫无反应"的死角）；
+            //   ② 闭合段是圆弧且尚无中点 → 用默认中点画出最终弧；
+            //   ③ Up 阶段收尾闭合（ClosePolygon），Down 阶段即锁定闭合意图。
+            // 小图形上起点可能离弧中点手柄/选项框很近：闭合必须赢，
+            // 否则点起点会被误当成"拖中点/点按钮"，导致永远无法闭合或要点两次。
+            if (_points.Count >= 2 && Distance(point, _points[0]) <= CloseSnapRadius)
+            {
+                if (_awaitingArcMid)
+                {
+                    if (_arcSegmentIndex >= 0 && !_arcMids.ContainsKey(_arcSegmentIndex))
+                    {
+                        int seg = _arcSegmentIndex;
+                        Point a = _points[seg];
+                        Point b = seg + 1 < _points.Count ? _points[seg + 1] : _points[0];
+                        _arcMids[seg] = DefaultArcMid(a, b);
+                    }
+                    _awaitingArcMid = false;
+                    _arcSegmentIndex = -1;
+                    _draggingArcMid = false;
+                    RemoveArcMidHandle();
+                }
+                RemovePendingDot();
+                RemovePreview();
+                HideAngleBadge();
+                _source = source;
+                _activeTouchDevice = device;
+                try
+                {
+                    switch (source)
+                    {
+                        case InputSource.Mouse:
+                            _canvas.CaptureMouse();
+                            break;
+                        case InputSource.Stylus:
+                            _canvas.CaptureStylus();
+                            break;
+                        case InputSource.Touch:
+                            if (device != null) _canvas.CaptureTouch(device);
+                            break;
+                    }
+                }
+                catch { }
+                _closeOnUp = true;
                 e.Handled = true;
                 return;
             }
@@ -278,17 +358,27 @@ namespace Ink_Canvas.Plugins.Polygon
             catch { }
 
             Point target = ConstrainPoint(point);
-            EnsurePendingDot();
-            UpdatePendingDot(target);
             if (_awaitingArcMid)
             {
-                // 圆弧中点调整阶段：几何本身已按新中点重绘，这里不能再画
-                // “最后一点→光标”的待定段，否则拖动中会多出一条多余的直线。
+                // 圆弧中点阶段：必须抓住中点手柄才进入拖动；点别处不落点、不新建点。
+                // 弧已按默认中点显示为最终样式，用户看到的是"抓住弧上的中点拖动"。
+                Point mid = _arcMids.ContainsKey(_arcSegmentIndex)
+                    ? _arcMids[_arcSegmentIndex] : target;
+                if (Distance(point, mid) <= ArcMidGrabRadius)
+                {
+                    _draggingArcMid = true;
+                    MoveArcMidHandle(mid);
+                }
+                EnsurePendingDot();
+                UpdatePendingDot(mid);
                 RemovePreview();
                 UpdateArcCentralAngle();
             }
             else
             {
+                EnsurePendingDot();
+                UpdatePendingDot(target);
+                // 按下时立即显示预览线（鼠标按住 / 触摸按下 = 同一语义）
                 UpdatePreview(target);
             }
             e.Handled = true;
@@ -296,7 +386,51 @@ namespace Ink_Canvas.Plugins.Polygon
 
         private void HandleMove(InputSource source, Point point, TouchDevice device, RoutedEventArgs e)
         {
-            if (_finished || _source != source) return;
+            if (_finished) return;
+
+            bool pressed = _source != InputSource.None; // 是否处于按住拖动状态
+
+            // 中点阶段：抓住手柄后拖动，实时更新中点与弧。
+            // 必须只处理发起拖动的那一路输入：触摸会同时提升出 MouseMove，
+            // 若不加 source 检查，两条事件流会用不同坐标交错更新中点，
+            // 表现为“墨迹预览 + 实时弧”同时出现。
+            if (_draggingArcMid)
+            {
+                e.Handled = true;
+                if (_source != source) return;
+                if ((DateTime.UtcNow - _lastMoveUtc).TotalMilliseconds < MoveThrottleMilliseconds)
+                    return;
+                _lastMoveUtc = DateTime.UtcNow;
+                _arcMids[_arcSegmentIndex] = point;
+                MoveArcMidHandle(point);
+                UpdatePendingDot(point);
+                // 中点调整期间必须清掉“最后一点→光标”的预览线，
+                // 否则它会和弧的弦几乎重合，表现为同时出现“弧 + 直线”，调完中点才消失。
+                RemovePreview();
+                RedrawGeometry(false);
+                UpdateArcCentralAngle();
+                return;
+            }
+
+            // 未按下的 hover：只移动落点圆点，不显示/更新预览线。
+            if (!pressed)
+            {
+                if (_awaitingArcMid) RemovePreview();   // 中点阶段不保留任何预览直线
+                UpdatePendingDot(ConstrainPoint(point));
+                // 选项框位置固定在生成时算好的位置：hover 不重定位，
+                // 否则框会跟着鼠标躲，用户永远点不到按钮。
+                e.Handled = true;
+                return;
+            }
+
+            if (_source != source) return;
+
+            // 闭合手势（点起点）进行中：不画"最后一点→光标"预览线、不弹夹角标签
+            if (_closeOnUp)
+            {
+                e.Handled = true;
+                return;
+            }
 
             // 节流，避免触摸高频事件每帧重建几何
             if ((DateTime.UtcNow - _lastMoveUtc).TotalMilliseconds < MoveThrottleMilliseconds)
@@ -310,11 +444,8 @@ namespace Ink_Canvas.Plugins.Polygon
             UpdatePendingDot(target);
             if (_awaitingArcMid)
             {
-                // 拖动调整圆弧中点：实时以光标位置重绘该弧
+                // 中点阶段但未抓住手柄：不落点、不画线
                 RemovePreview();
-                _arcMids[_arcSegmentIndex] = point;
-                RedrawGeometry(false);
-                UpdateArcCentralAngle();
             }
             else
             {
@@ -332,6 +463,11 @@ namespace Ink_Canvas.Plugins.Polygon
             {
                 _pressedInsidePopup = false;
                 e.Handled = true;
+                if (_dashToggleRect.Contains(point))
+                {
+                    ToggleDashed();
+                    return;
+                }
                 if (_fixedToggleRect.Contains(point))
                 {
                     ToggleFixedSideLength();
@@ -339,6 +475,27 @@ namespace Ink_Canvas.Plugins.Polygon
                 }
                 SegmentKind? kind = GetKindAtPoint(point);
                 if (kind.HasValue) SelectKind(kind.Value);
+                return;
+            }
+
+            // 闭合手势（Down 阶段已锁定"点起点闭合"）：Up 阶段收尾，一次点击即闭合
+            if (_closeOnUp)
+            {
+                _closeOnUp = false;
+                InputSource cf = _source;
+                _source = InputSource.None;
+                _activeTouchDevice = null;
+                ReleaseAllCaptures();
+                if (cf == InputSource.None) return;
+                _suppressUntil = DateTime.Now.AddMilliseconds(SuppressMilliseconds);
+                _awaitingArcMid = false;
+                _arcSegmentIndex = -1;
+                _draggingArcMid = false;
+                RemoveArcMidHandle();
+                RemovePendingDot();
+                RemovePreview();
+                HideAngleBadge();
+                ClosePolygon();
                 return;
             }
 
@@ -354,6 +511,41 @@ namespace Ink_Canvas.Plugins.Polygon
             _activeTouchDevice = null;
             _suppressUntil = DateTime.Now.AddMilliseconds(SuppressMilliseconds);
 
+            // 抓住圆弧中点拖动后松手：固定中点，不落新点
+            if (_draggingArcMid)
+            {
+                _draggingArcMid = false;
+                _arcMids[_arcSegmentIndex] = point;
+                _awaitingArcMid = false;
+                int finishedIndex = _arcSegmentIndex;
+                _arcSegmentIndex = -1;
+                RemoveArcMidHandle();
+                RemovePendingDot();
+                RemovePreview();
+                HideAngleBadge();
+
+                // 闭合段圆弧（"最后一段→起点"）调完中点松手即闭合：
+                // 不能退回"继续选点 + 再点一次起点"，否则松手后图形重新张开，
+                // 表现为"第一次闭合无效、第二次才显示闭合"。
+                if (finishedIndex >= 0 && finishedIndex == _points.Count - 1)
+                {
+                    ClosePolygon();
+                    return;
+                }
+
+                RedrawGeometry(false);
+                ShowKindPopup(_points.Count > 0 ? _points[_points.Count - 1] : point);
+                _host.ShowNotification("圆弧中点已固定，继续选择下一个点");
+                return;
+            }
+
+            // 中点阶段但没抓住手柄：松手也不落点
+            if (_awaitingArcMid)
+            {
+                e.Handled = true;
+                return;
+            }
+
             RemovePendingDot();
             RemovePreview();
             HideAngleBadge();
@@ -367,59 +559,39 @@ namespace Ink_Canvas.Plugins.Polygon
         {
             if (_finished) return;
 
-            // ① 圆弧段等待中点：本次落点作为该弧的中点（拖动中已实时预览）
+            // ① 圆弧段等待中点：正常已由 HandleUp 的手柄拖动 / 闭合路径处理；这里作为兜底，
+            // 若仍有落点进来，固定中点并继续。
             if (_awaitingArcMid)
             {
                 _arcMids[_arcSegmentIndex] = point;
                 _awaitingArcMid = false;
                 _arcSegmentIndex = -1;
-                AddFixedDot(point);
-                ShowKindPopup(point);
+                _draggingArcMid = false;
+                RemoveArcMidHandle();
+                RemovePendingDot();
+                ShowKindPopup(_points.Count > 0 ? _points[_points.Count - 1] : point);
                 RedrawGeometry(false);
                 _host.ShowNotification("圆弧中点已固定，继续选择下一个点");
                 return;
             }
 
             // ② 落点吸附到起点：闭合多边形（用原始落点判断，定长约束不应影响闭合判定）
+            // 一次点击即闭合：闭合段是圆弧时用默认/已调中点直接画出最终弧，
+            // 不再插入"先调中点、再点一次起点"的第二步（那是"第一次闭合无效"的根源）。
             if (_points.Count >= 2 && Distance(rawPoint, _points[0]) <= CloseSnapRadius)
             {
-                int closingIndex = _points.Count - 1;
-                if (_kinds[closingIndex] == SegmentKind.Arc && !_arcMids.ContainsKey(closingIndex))
-                {
-                    // 闭合段是圆弧且尚未取中点：先给出两端正中的默认中点，要求再取一次中点
-                    _arcMids[closingIndex] = Midpoint(_points[closingIndex], _points[0]);
-                    _awaitingArcMid = true;
-                    _arcSegmentIndex = closingIndex;
-                    RedrawGeometry(false);
-                    _host.ShowNotification("圆弧：请点击调整中点，随后再次点击起点闭合");
-                    return;
-                }
-
-                // 定长模式：最后一笔回不到起点（与首段长度不符）时，自动修正为正多边形
-                bool corrected = false;
-                if (_fixedSideLength)
-                {
-                    double side = Distance(_points[0], _points[1]);
-                    double closing = Distance(_points[closingIndex], _points[0]);
-                    double tolerance = Math.Max(2.5, side * 0.06);
-                    if (side > 0.001 && Math.Abs(closing - side) > tolerance)
-                    {
-                        corrected = RebuildAsRegularPolygon();
-                    }
-                }
-
-                RedrawGeometry(true);
-                _host.ShowNotification(corrected
-                    ? "已修正为正 " + _points.Count + " 边形并闭合"
-                    : "多边形已闭合");
-                Finish(true, null);
+                ClosePolygon();
                 return;
             }
 
             // ③ 固定普通点
             bool isFirst = _points.Count == 0;
+            int newIndex = _points.Count;
             _points.Add(point);
             _kinds.Add(_currentKind);
+            // 该段的虚线状态取自"下一段"开关（可能在取这个点之前就切好了）
+            if (_currentDashed) _dashedSegments.Add(newIndex);
+            else _dashedSegments.Remove(newIndex);
             AddFixedDot(point);
             // 线型选项框始终跟随「最后一个已固定的点」，画长边时随手切换下一段线型
             ShowKindPopup(point);
@@ -431,19 +603,57 @@ namespace Ink_Canvas.Plugins.Polygon
                 return;
             }
 
-            // ④ 新完成的段是圆弧：进入中点选取（默认位置为两端正中）
+            // ④ 新完成的段是圆弧：立即以默认中点画出最终样式，显示中点手柄等待拖动调整
             int completedIndex = _points.Count - 2;
             if (_kinds[completedIndex] == SegmentKind.Arc && !_arcMids.ContainsKey(completedIndex))
             {
-                _arcMids[completedIndex] = Midpoint(_points[completedIndex], _points[completedIndex + 1]);
-                _awaitingArcMid = true;
-                _arcSegmentIndex = completedIndex;
-                RedrawGeometry(false);
-                _host.ShowNotification("圆弧：请点击调整中点（默认在两端正中）");
+                BeginArcMidAdjust(completedIndex, _points[completedIndex], _points[completedIndex + 1],
+                    "圆弧：拖动弧上的中点手柄调整弧度，松手后继续选下一个点");
                 return;
             }
 
             RedrawGeometry(false);
+        }
+
+        /// <summary>
+        /// 执行闭合（所有"点起点闭合"路径共用）：闭合段是圆弧且尚无中点时用默认中点画出最终弧，
+        /// 定长模式下末段回不到起点时自动修正为正多边形，随后以闭合形态定稿并结束会话。
+        /// 保证任意入口都只需要一次闭合动作。
+        /// </summary>
+        private void ClosePolygon()
+        {
+            if (_finished) return;
+            if (_points.Count < 2)
+            {
+                Finish(true, null);
+                return;
+            }
+
+            int closingIndex = _points.Count - 1;
+            if (closingIndex < _kinds.Count
+                && _kinds[closingIndex] == SegmentKind.Arc && !_arcMids.ContainsKey(closingIndex))
+            {
+                _arcMids[closingIndex] = DefaultArcMid(_points[closingIndex], _points[0]);
+            }
+
+            // 定长模式：最后一笔回不到起点（与首段长度不符）时，自动修正为正多边形
+            bool corrected = false;
+            if (_fixedSideLength)
+            {
+                double side = Distance(_points[0], _points[1]);
+                double closing = Distance(_points[closingIndex], _points[0]);
+                double tolerance = Math.Max(2.5, side * 0.06);
+                if (side > 0.001 && Math.Abs(closing - side) > tolerance)
+                {
+                    corrected = RebuildAsRegularPolygon();
+                }
+            }
+
+            RedrawGeometry(true);
+            _host.ShowNotification(corrected
+                ? "已修正为正 " + _points.Count + " 边形并闭合"
+                : "多边形已闭合");
+            Finish(true, null);
         }
 
         private void SelectKind(SegmentKind kind)
@@ -465,7 +675,6 @@ namespace Ink_Canvas.Plugins.Polygon
             switch (kind)
             {
                 case SegmentKind.Arc: return "圆弧";
-                case SegmentKind.Dashed: return "虚线";
                 default: return "直线";
             }
         }
@@ -523,6 +732,9 @@ namespace Ink_Canvas.Plugins.Polygon
 
         private void ShowGrid()
         {
+            // 画布本身已有网格线（白板模式开启了方格/横线/四线格）时不再叠加临时网格：
+            // 双重网格会干扰取点判断，且视觉上杂乱。
+            if (CanvasGridAvailable()) return;
             try
             {
                 _gridOverlay = new WpfCanvas
@@ -537,6 +749,13 @@ namespace Ink_Canvas.Plugins.Polygon
                 RebuildGrid();
             }
             catch { }
+        }
+
+        /// <summary>宿主画布当前是否已有网格线（宿主版本过低时按"没有"处理，保持原有临时网格）。</summary>
+        private bool CanvasGridAvailable()
+        {
+            try { return _host.IsCanvasGridVisible; }
+            catch { return false; }
         }
 
         private void RebuildGrid()
@@ -675,6 +894,57 @@ namespace Ink_Canvas.Plugins.Polygon
             _pendingDot = null;
         }
 
+        // ===== 圆弧中点手柄 =====
+
+        /// <summary>进入圆弧中点调整：设默认中点、以最终样式画弧、显示中点手柄等待抓取。</summary>
+        private void BeginArcMidAdjust(int index, Point a, Point b, string hint)
+        {
+            _arcMids[index] = DefaultArcMid(a, b);
+            _awaitingArcMid = true;
+            _arcSegmentIndex = index;
+            _draggingArcMid = false;
+            EnsureArcMidHandle();
+            MoveArcMidHandle(_arcMids[index]);
+            RemovePreview();
+            RemovePendingDot();
+            RedrawGeometry(false);
+            UpdateArcCentralAngle();
+            _host.ShowNotification(hint);
+        }
+
+        private void EnsureArcMidHandle()
+        {
+            if (_arcMidHandle != null) return;
+            EnsureTempLayer();
+            // 中点手柄：高亮色填充 + 白描边，明显区别于普通顶点，提示可拖动
+            _arcMidHandle = new Ellipse
+            {
+                Width = ArcMidHandleDiameter,
+                Height = ArcMidHandleDiameter,
+                Fill = new SolidColorBrush(Color.FromRgb(0x2E, 0x8B, 0x57)),
+                Stroke = Brushes.White,
+                StrokeThickness = 1.5,
+                IsHitTestVisible = false
+            };
+            // 中点手柄必须盖过线型选项框，否则弧中点靠近选项框时会被挡住、抓不到
+            Panel.SetZIndex(_arcMidHandle, 30000);
+            _tempLayer.Children.Add(_arcMidHandle);
+        }
+
+        private void MoveArcMidHandle(Point p)
+        {
+            EnsureArcMidHandle();
+            WpfCanvas.SetLeft(_arcMidHandle, p.X - ArcMidHandleDiameter / 2);
+            WpfCanvas.SetTop(_arcMidHandle, p.Y - ArcMidHandleDiameter / 2);
+        }
+
+        private void RemoveArcMidHandle()
+        {
+            if (_arcMidHandle != null && _tempLayer != null && _tempLayer.Children.Contains(_arcMidHandle))
+                _tempLayer.Children.Remove(_arcMidHandle);
+            _arcMidHandle = null;
+        }
+
         // ===== 拖动预览（从最后固定点到光标） =====
 
         private void UpdatePreview(Point cursor)
@@ -694,13 +964,15 @@ namespace Ink_Canvas.Plugins.Polygon
 
             Point from = _points[_points.Count - 1];
             SegmentKind kind = _kinds[_kinds.Count - 1];
+            int previewIndex = _points.Count - 1;
             _previewPath.Stroke = InkBrush();
             _previewPath.StrokeThickness = StrokeThickness();
-            _previewPath.StrokeDashArray = kind == SegmentKind.Dashed
+            // 虚线开关与线型独立：预览段取"下一段"的虚线状态
+            _previewPath.StrokeDashArray = _dashedSegments.Contains(previewIndex)
                 ? new DoubleCollection(new[] { 5.0, 3.0 })
                 : null;
             _previewPath.Data = kind == SegmentKind.Arc
-                ? BuildArcGeometry(from, Midpoint(from, cursor), cursor)
+                ? BuildArcGeometry(from, DefaultArcMid(from, cursor), cursor)
                 : new LineGeometry(from, cursor);
         }
 
@@ -731,7 +1003,8 @@ namespace Ink_Canvas.Plugins.Polygon
                     _kindRects.Clear();
 
                     var stack = new StackPanel { Orientation = Orientation.Horizontal };
-                    foreach (SegmentKind kind in new[] { SegmentKind.Arc, SegmentKind.Line, SegmentKind.Dashed })
+                    // 线型只有两种：直线 / 圆弧。虚线是独立开关，不再是第三种线型。
+                    foreach (SegmentKind kind in new[] { SegmentKind.Line, SegmentKind.Arc })
                     {
                         var button = new Border
                         {
@@ -748,6 +1021,28 @@ namespace Ink_Canvas.Plugins.Polygon
                         _kindButtons.Add(button);
                         stack.Children.Add(button);
                     }
+
+                    // 分隔线 + 虚线开关
+                    stack.Children.Add(new Border
+                    {
+                        Width = 1,
+                        Height = 14,
+                        Margin = new Thickness(4, 0, 4, 0),
+                        Background = new SolidColorBrush(Color.FromRgb(0xDD, 0xDD, 0xDD))
+                    });
+
+                    _dashToggleButton = new Border
+                    {
+                        Background = Brushes.Transparent,
+                        Padding = new Thickness(5, 2, 5, 2),
+                        Child = new TextBlock
+                        {
+                            Text = "虚线",
+                            FontSize = 12,
+                            Foreground = Brushes.Black
+                        }
+                    };
+                    stack.Children.Add(_dashToggleButton);
 
                     // 分隔线 + 定长开关
                     stack.Children.Add(new Border
@@ -784,13 +1079,19 @@ namespace Ink_Canvas.Plugins.Polygon
                     _tempLayer.Children.Add(_kindPopup);
                 }
 
-                PositionKindPopup(anchor);
+                _popupAnchor = anchor;
+                PositionKindPopup(_lastCursor);
                 UpdateKindHighlight();
             }
             catch { }
         }
 
-        private void PositionKindPopup(Point start)
+        /// <summary>
+        /// 摆放线型选项框。只在生成 / 锚点变化时定位一次，之后固定不动：
+        /// 绝不做"跟随鼠标实时避让"——那会让框一直躲开光标，鼠标永远追不上、点不到按钮。
+        /// 位置取「锚点相对鼠标的反侧」，让框落在锚点外侧，避开光标与后续落点。
+        /// </summary>
+        private void PositionKindPopup(Point cursor)
         {
             if (_kindPopup == null) return;
             try
@@ -798,12 +1099,45 @@ namespace Ink_Canvas.Plugins.Polygon
                 _kindPopup.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
                 double width = _kindPopup.DesiredSize.Width;
                 double height = _kindPopup.DesiredSize.Height;
+                double gap = 16 * _dpiScale;
+
+                Point anchor = _popupAnchor;
                 double canvasWidth = _canvas.ActualWidth;
-                double left = start.X - width / 2;
+                double canvasHeight = _canvas.ActualHeight;
+
+                // 鼠标相对锚点的方向 → 框放到反侧（优先水平，其次垂直）
+                double dx = cursor.X - anchor.X;
+                double dy = cursor.Y - anchor.Y;
+                double left, top;
+                if (Math.Abs(dx) >= Math.Abs(dy))
+                {
+                    left = dx >= 0 ? anchor.X - width - gap : anchor.X + gap;
+                    top = anchor.Y - height / 2;
+                }
+                else
+                {
+                    left = anchor.X - width / 2;
+                    top = dy >= 0 ? anchor.Y - height - gap : anchor.Y + gap;
+                }
+
+                // 反侧放不下（贴边）→ 换到鼠标同一侧，仍与锚点留出 gap
+                if (left < 0 || left + width > canvasWidth)
+                {
+                    double alt = dx >= 0 ? anchor.X + gap : anchor.X - width - gap;
+                    if (alt >= 0 && alt + width <= canvasWidth) left = alt;
+                }
+                if (top < 0 || top + height > canvasHeight)
+                {
+                    double alt = dy >= 0 ? anchor.Y + gap : anchor.Y - height - gap;
+                    if (alt >= 0 && alt + height <= canvasHeight) top = alt;
+                }
+
+                // 边界约束
                 if (left < 0) left = 0;
                 if (left + width > canvasWidth) left = Math.Max(0, canvasWidth - width);
-                double top = start.Y - height - 12 * _dpiScale;
                 if (top < 0) top = 0;
+                if (top + height > canvasHeight) top = Math.Max(0, canvasHeight - height);
+
                 WpfCanvas.SetLeft(_kindPopup, left);
                 WpfCanvas.SetTop(_kindPopup, top);
 
@@ -821,6 +1155,15 @@ namespace Ink_Canvas.Plugins.Polygon
                     x += bw;
                 }
 
+                if (_dashToggleButton != null)
+                {
+                    x += 9; // 分隔线：1px 宽 + 左右各 4px 边距
+                    _dashToggleButton.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                    _dashToggleRect = new Rect(x, y,
+                        _dashToggleButton.DesiredSize.Width, _dashToggleButton.DesiredSize.Height);
+                    x += _dashToggleButton.DesiredSize.Width;
+                }
+
                 if (_fixedToggleButton != null)
                 {
                     x += 9; // 分隔线：1px 宽 + 左右各 4px 边距
@@ -834,7 +1177,7 @@ namespace Ink_Canvas.Plugins.Polygon
 
         private bool IsInsideKindPopup(Point p)
         {
-            return GetKindAtPoint(p).HasValue || _fixedToggleRect.Contains(p);
+            return GetKindAtPoint(p).HasValue || _dashToggleRect.Contains(p) || _fixedToggleRect.Contains(p);
         }
 
         private SegmentKind? GetKindAtPoint(Point p)
@@ -857,12 +1200,36 @@ namespace Ink_Canvas.Plugins.Polygon
                     : Brushes.Transparent;
             }
 
+            if (_dashToggleButton != null)
+            {
+                _dashToggleButton.Background = _currentDashed
+                    ? new SolidColorBrush(Color.FromRgb(216, 234, 255))
+                    : Brushes.Transparent;
+            }
+
             if (_fixedToggleButton != null)
             {
                 _fixedToggleButton.Background = _fixedSideLength
                     ? new SolidColorBrush(Color.FromRgb(216, 234, 255))
                     : Brushes.Transparent;
             }
+        }
+
+        /// <summary>切换下一段的虚线开关；已生效的段不受影响，改的是从下一段起的线型。</summary>
+        private void ToggleDashed()
+        {
+            if (_finished) return;
+            _currentDashed = !_currentDashed;
+            // 应用到当前"从最后一点出发的下一段"，与 SelectKind 的语义一致
+            if (_points.Count > 0 && _points.Count - 1 < _kinds.Count)
+            {
+                int index = _points.Count - 1;
+                if (_currentDashed) _dashedSegments.Add(index);
+                else _dashedSegments.Remove(index);
+                RedrawGeometry(false);
+            }
+            UpdateKindHighlight();
+            _host.ShowNotification(_currentDashed ? "下一段：虚线" : "下一段：实线");
         }
 
         private void ToggleFixedSideLength()
@@ -889,9 +1256,11 @@ namespace Ink_Canvas.Plugins.Polygon
         /// </summary>
         private Point ConstrainPoint(Point cursor)
         {
-            if (!_fixedSideLength || _awaitingArcMid) return cursor;
+            if (_awaitingArcMid) return cursor;
             if (_points.Count < 2) return cursor;
+            // 靠近起点一律吸附：让"回起点闭合"有明确视觉反馈（与定长模式无关）
             if (Distance(cursor, _points[0]) <= CloseSnapRadius) return _points[0];
+            if (!_fixedSideLength) return cursor;
 
             double side = Distance(_points[0], _points[1]);
             if (side <= 0.001) return cursor;
@@ -951,7 +1320,7 @@ namespace Ink_Canvas.Plugins.Polygon
             foreach (int index in new List<int>(_arcMids.Keys))
             {
                 if (index + 1 < _points.Count)
-                    _arcMids[index] = Midpoint(_points[index], _points[index + 1]);
+                    _arcMids[index] = DefaultArcMid(_points[index], _points[index + 1]);
             }
 
             ClearFixedDots();
@@ -1040,15 +1409,8 @@ namespace Ink_Canvas.Plugins.Polygon
                 return;
             }
 
-            // 标签放在弧外侧，避免压住正在拖动的白点
-            Vector outward = mid - center;
-            if (outward.Length < 0.001)
-            {
-                HideAngleBadge();
-                return;
-            }
-            outward.Normalize();
-            ShowAngleBadge(((int)Math.Round(degrees)).ToString() + "°", mid + outward * 34.0);
+            // 标签显示在圆心位置（需求：圆弧的弧度显示在圆心）
+            ShowAngleBadge(((int)Math.Round(degrees)).ToString() + "°", center);
         }
 
         private void ShowAngleBadge(string text, Point anchor)
@@ -1165,7 +1527,7 @@ namespace Ink_Canvas.Plugins.Polygon
                 if (kind == SegmentKind.Arc)
                 {
                     Point mid;
-                    if (!_arcMids.TryGetValue(i, out mid)) mid = Midpoint(from, to);
+                    if (!_arcMids.TryGetValue(i, out mid)) mid = DefaultArcMid(from, to);
                     geometry = BuildArcGeometry(from, mid, to);
                 }
                 else
@@ -1179,13 +1541,105 @@ namespace Ink_Canvas.Plugins.Polygon
                     Stroke = brush,
                     StrokeThickness = thickness,
                     StrokeLineJoin = PenLineJoin.Round,
-                    StrokeDashArray = kind == SegmentKind.Dashed
+                    StrokeDashArray = _dashedSegments.Contains(i)
                         ? new DoubleCollection(new[] { 5.0, 3.0 })
                         : null,
                     IsHitTestVisible = false
                 };
                 _geometryLayer.Children.Add(path);
             }
+        }
+
+        /// <summary>
+        /// 把当前已固定的几何转换为真正的墨迹集合（每条边一段 Stroke）。
+        /// 线段用两点 Stroke，圆弧按采样点生成；虚线由 DrawingAttributes.DashStyle 表达。
+        /// closed=true 时补上"最后一点→起点"的闭合段。
+        /// </summary>
+        private StrokeCollection BuildStrokes(bool closed)
+        {
+            var result = new StrokeCollection();
+            if (_points.Count < 2) return result;
+
+            int segmentCount = closed ? _points.Count : _points.Count - 1;
+            if (segmentCount <= 0) return result;
+
+            Color color = InkColor();
+            double thickness = StrokeThickness();
+
+            for (int i = 0; i < segmentCount; i++)
+            {
+                Point from = _points[i];
+                Point to = (closed && i == _points.Count - 1) ? _points[0] : _points[i + 1];
+                SegmentKind kind = i < _kinds.Count ? _kinds[i] : SegmentKind.Line;
+                bool dashed = _dashedSegments.Contains(i);
+
+                if (kind == SegmentKind.Arc)
+                {
+                    Point mid;
+                    if (!_arcMids.TryGetValue(i, out mid)) mid = DefaultArcMid(from, to);
+                    if (dashed)
+                    {
+                        var arcPts = GeometryStrokeBuilder.ArcPoints(from, mid, to);
+                        if (arcPts != null && arcPts.Count >= 2)
+                        {
+                            foreach (var s in GeometryStrokeBuilder.DashedFromPoints(arcPts, color, thickness))
+                                result.Add(s);
+                            continue;
+                        }
+                    }
+                    result.Add(GeometryStrokeBuilder.Arc(from, mid, to, color, thickness));
+                }
+                else
+                {
+                    if (dashed)
+                    {
+                        var linePts = new List<Point> { from, to };
+                        foreach (var s in GeometryStrokeBuilder.DashedFromPoints(linePts, color, thickness))
+                            result.Add(s);
+                        continue;
+                    }
+                    result.Add(GeometryStrokeBuilder.Line(from, to, color, thickness));
+                }
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// 把几何墨迹写入画布。宿主若有 ReplaceStrokes 能力则走它（并入撤销历史），
+        /// 否则直接追加到 Strokes——两条路径都保证结果是可被橡皮/套索操作的真正墨迹。
+        /// </summary>
+        private void CommitStrokes(StrokeCollection strokes)
+        {
+            if (strokes == null || strokes.Count == 0) return;
+            try
+            {
+                if (_host.ReplaceStrokes(null, strokes)) return;
+            }
+            catch { }
+            try
+            {
+                _canvas.Strokes.Add(strokes);
+            }
+            catch (Exception ex)
+            {
+                _host.Log("多边形：写入墨迹失败 " + ex.Message, PluginLogLevel.Error);
+            }
+        }
+
+        /// <summary>
+        /// 圆弧的默认中点：取两端中点后沿中垂线偏移一小段，确保三点不共线、
+        /// 在未手动拉动中点前也能画出可见的弧（而不是退化成直线）。
+        /// 偏移量随弦长自适应，约为弦长的 12%。
+        /// </summary>
+        private static Point DefaultArcMid(Point a, Point b)
+        {
+            Point mid = Midpoint(a, b);
+            double dx = b.X - a.X, dy = b.Y - a.Y;
+            double len = Math.Sqrt(dx * dx + dy * dy);
+            if (len < 0.001) return mid;
+            // 中垂线单位向量：(-dy, dx)/len
+            double bulge = len * 0.12;
+            return new Point(mid.X - dy / len * bulge, mid.Y + dx / len * bulge);
         }
 
         /// <summary>过三点（起点、中点、终点）的圆弧；三点共线时退化为直线。</summary>
@@ -1326,6 +1780,9 @@ namespace Ink_Canvas.Plugins.Polygon
             catch { }
             _tempLayer = null;
             _pendingDot = null;
+            _arcMidHandle = null;
+            _draggingArcMid = false;
+            _closeOnUp = false;
             _previewPath = null;
             _fixedDots.Clear();
             _kindPopup = null;
@@ -1333,27 +1790,48 @@ namespace Ink_Canvas.Plugins.Polygon
             _kindRects.Clear();
             _angleBadge = null;
             _angleText = null;
+            _dashToggleButton = null;
+            _dashToggleRect = Rect.Empty;
             _fixedToggleButton = null;
             _fixedToggleRect = Rect.Empty;
 
             try { HideGrid(); } catch { }
 
-            // 正式几何：保留则记一次插入历史（供撤销）；否则整体移除
+            // 提交笔迹前先解除宿主的墨迹抑制：宿主在抑制期会把"新增笔迹"当残留剥掉
+            // （StrokesChanged 兜底钩子 + StrokeCollected 最后一道闸门），
+            // 图形必须在解除抑制之后写入，否则"完成即整体消失"。
+            // 同一 UI 线程同步执行，解除到提交之间不会插入任何输入事件。
+            try { _host.SetInkPreviewSuppressed(false); } catch { }
+
+            // 正式几何：保留则转成真正的墨迹（Stroke）写入画布，橡皮/套索/撤销才能操作它；
+            // 否则整体移除。注意：不能把 _geometryLayer 直接留在画布上——
+            // 那是 Canvas 子元素（且 IsHitTestVisible=false），宿主的橡皮擦（EraseByPoint/
+            // EraseByStroke）与套索选择（Select）只作用于 inkCanvas.Strokes，
+            // 会完全无法操作插件画出的图形。
             try
             {
                 if (_geometryLayer != null)
                 {
                     bool hasContent = _geometryLayer.Children.Count > 0;
-                    bool onCanvas = _canvas.Children.Contains(_geometryLayer);
                     if (keepGeometry && hasContent)
                     {
-                        _host.CommitElementInsertHistory(_geometryLayer);
+                        var strokes = BuildStrokes(closed: true);
+                        if (strokes.Count > 0)
+                            _host.CommitElementInsertHistory(_geometryLayer); // 兼容旧宿主：保留元素历史能力
+                        CommitStrokes(strokes);
                     }
-                    else if (onCanvas)
+                    else if (_canvas.Children.Contains(_geometryLayer))
                     {
                         _canvas.Children.Remove(_geometryLayer);
                     }
                 }
+            }
+            catch { }
+            // 几何层只是临时预览载体，无论是否保留都必须从画布移除
+            try
+            {
+                if (_geometryLayer != null && _canvas.Children.Contains(_geometryLayer))
+                    _canvas.Children.Remove(_geometryLayer);
             }
             catch { }
             _geometryLayer = null;
