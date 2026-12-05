@@ -69,6 +69,79 @@ namespace Ink_Canvas.Plugins.Polygon
 
         // ===== 底面识别 =====
 
+        /// <summary>
+        /// 由**逐点取点**得到的闭合顶点序列构造底面（与多边形绘制流程一致的那条路径）。
+        /// 点数即边数、不再做 RDP 简化与边形猜测：用户点了几个点就是几边形。
+        /// 取点画出来的是「正对观察者」的平面轮廓，这里把它解释成躺在地面上的底面
+        /// （<see cref="ToGroundPlane"/>），再按四边形/正多边形做轻度规整。
+        /// 少于 3 点时返回 null。
+        /// </summary>
+        /// <param name="picked">用户依次点击的顶点（不含闭合重复点）。</param>
+        /// <param name="applyGroundPlane">是否转成地面透视；false 时按原样使用（用于预览对照）。</param>
+        public static SolidBase FromPickedPoints(IList<Point> picked, bool applyGroundPlane = true)
+        {
+            if (picked == null) return null;
+
+            // 去掉相邻重复点与首尾重合点
+            var pts = new List<Point>();
+            foreach (Point p in picked)
+            {
+                if (pts.Count > 0 && Distance(pts[pts.Count - 1], p) < 0.6) continue;
+                pts.Add(p);
+            }
+            if (pts.Count > 1 && Distance(pts[0], pts[pts.Count - 1]) < 0.6) pts.RemoveAt(pts.Count - 1);
+
+            if (pts.Count < 3 || pts.Count > 24) return null;
+
+            var result = new SolidBase
+            {
+                IsCircle = false,
+                Polygon = pts.ToArray(),
+                Bounds = BoundsOf(pts.ToArray()),
+                Center = Centroid(pts.ToArray())
+            };
+            ClassifyPolygon(result);
+
+            if (applyGroundPlane)
+            {
+                result.Polygon = ToGroundPlane(result.Polygon, GroundSquash, GroundShear);
+                RecomputeBounds(result);
+            }
+            return result;
+        }
+
+        /// <summary>按一组顶点重建 Bounds / Center（顶点被替换后调用）。</summary>
+        public static void RecomputeBounds(SolidBase b)
+        {
+            if (b == null || b.Polygon == null || b.Polygon.Length < 3) return;
+            b.Bounds = BoundsOf(b.Polygon);
+            b.Center = Centroid(b.Polygon);
+        }
+
+        /// <summary>
+        /// 把「画面上正对着画的平面多边形」解释成**水平放置在地面上**的多边形（斜二测透视）：
+        /// 以形心为锚做纵向压缩 + 斜推，矩形由此变成平行四边形、正多边形变成斜置多边形。
+        /// 这一步是棱柱/棱台/棱锥出立体感的关键——若直接把正对观察者的矩形拿去竖直拉伸，
+        /// 得到的是「平面图形 + 几条竖线」，完全没有深度。
+        /// 圆底不走这里（圆自身已按椭圆透视处理）。
+        /// </summary>
+        public static Point[] ToGroundPlane(Point[] poly, double squash, double shear)
+        {
+            if (poly == null || poly.Length < 3) return poly;
+            Point c = Centroid(poly);
+            var result = new Point[poly.Length];
+            for (int i = 0; i < poly.Length; i++)
+            {
+                double dy = poly[i].Y - c.Y;
+                result[i] = new Point(poly[i].X + shear * dy, c.Y + squash * dy);
+            }
+            return result;
+        }
+
+        /// <summary>地面透视的标准参数（斜二测观感）：纵向压缩 0.54、向右后退的斜推 0.42。</summary>
+        public const double GroundSquash = 0.54;
+        public const double GroundShear = 0.42;
+
         /// <summary>识别一笔墨迹是否为可用底面。非闭合 / 无法归类时返回 null。
         /// 先尝试多边形（RDP 顶点 + 贴合度校验，圆也会被贴合度拦下），再用收紧的圆判定兜底。</summary>
         public static SolidBase RecognizeBase(Stroke stroke)
@@ -605,27 +678,27 @@ namespace Ink_Canvas.Plugins.Polygon
         // ===== 多面体投影 =====
 
         /// <summary>
-        /// 棱柱：手绘多边形是**正面**（朝向观察者），立体沿 depth 向后退。
-        /// 正面四条边全实线；背面边与其所属侧面同可见性；竖棱看相邻两侧面。
-        /// 于是「depth 朝右上」时恰好只有最远那个角的三条棱是虚线——与教科书一致。
+        /// 棱柱：多边形是**底面**（平放在画面上），顶面由底面竖直上移 height 得到。
+        /// 与圆柱一致——底面在下、顶面在上，底面被自身遮住的后缘画虚线、顶面全实线。
+        /// 边数完全由底面点数决定，不假定任何固定边形。
         /// </summary>
-        public static List<SolidEdge> BuildPrism(Point[] basePolygon, Vector depth)
+        public static List<SolidEdge> BuildPrism(Point[] basePolygon, double height)
         {
             int n = basePolygon.Length;
             var edges = new List<SolidEdge>();
             if (n < 3) return edges;
 
             var top = new Point[n];
-            for (int i = 0; i < n; i++) top[i] = basePolygon[i] + depth;
+            for (int i = 0; i < n; i++) top[i] = new Point(basePolygon[i].X, basePolygon[i].Y - height);
 
-            bool[] faceVisible = VisibleFaces(basePolygon, depth);
+            bool[] faceVisible = VisibleFaces(basePolygon, new Vector(0, 1));
             for (int i = 0; i < n; i++)
             {
                 int j = (i + 1) % n;
-                AddLine(edges, basePolygon[i], basePolygon[j], true);
-                AddLine(edges, top[i], top[j], faceVisible[i]);
+                AddLine(edges, basePolygon[i], basePolygon[j], faceVisible[i]);  // 底边：随侧面
+                AddLine(edges, top[i], top[j], true);                            // 顶边：顶面可见
                 bool connectorVisible = faceVisible[(i - 1 + n) % n] || faceVisible[i];
-                AddLine(edges, basePolygon[i], top[i], connectorVisible);
+                AddLine(edges, basePolygon[i], top[i], connectorVisible);        // 竖棱
             }
             return edges;
         }
@@ -662,7 +735,7 @@ namespace Ink_Canvas.Plugins.Polygon
         }
 
         /// <summary>
-        /// 棱锥：多边形是**底面**，顶点在上方。
+        /// 棱锥：多边形是**底面**（已由 <see cref="ToGroundPlane"/> 转成地面透视形），顶点由调用方给出。
         /// 底面被自身遮住 → 底边随其侧面可见性（背面那条虚线）；侧棱随相邻两侧面。
         /// </summary>
         public static List<SolidEdge> BuildPyramid(Point[] basePolygon, Point apex)
@@ -680,6 +753,17 @@ namespace Ink_Canvas.Plugins.Polygon
                 AddLine(edges, apex, basePolygon[i], lateralVisible);
             }
             return edges;
+        }
+
+        /// <summary>
+        /// 棱锥顶点：底面形心沿「屏幕上方向」抬高 height。
+        /// 注意底面已被压成地面透视（其形心是屏幕位置），顶点必须沿屏幕竖直方向升高，
+        /// 不能直接把形心平移——否则顶点会落进底面内部，棱锥退化成一张网。
+        /// </summary>
+        public static Point PyramidApex(Point[] basePolygon, double height)
+        {
+            Point c = Centroid(basePolygon);
+            return new Point(c.X, c.Y - Math.Max(12.0, height));
         }
 
         // ===== 可见性 =====
