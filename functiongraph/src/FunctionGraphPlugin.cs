@@ -117,7 +117,10 @@ namespace Ink_Canvas.Plugins.FunctionGraph
                 e.Handled = true;
                 if (!_toolTouchPressing) return;
                 _toolTouchPressing = false;
-                OpenGraphWindow();
+                // 触摸提升链（Touch→Stylus→Mouse）尚未结束时同步打开模态窗口，
+                // 会让随后弹窗内的触摸被系统当成上一次交互的尾巴而失效（鼠标路径不受影响）。
+                // 延后到本次输入事件栈结束后再开窗口，弹窗内即可正常触摸点击。
+                border.Dispatcher.BeginInvoke(new Action(OpenGraphWindow), DispatcherPriority.Input);
             };
 
             // 宿主只会把工具追加到面板末行；这里在挂载后主动归位到第一横排末尾。
@@ -211,6 +214,11 @@ namespace Ink_Canvas.Plugins.FunctionGraph
                     _host.ShowNotification("函数绘图：当前画布不可用");
                     return;
                 }
+
+                // 进入函数绘图前收起「图形」面板（用户已钉住时不收），
+                // 与多边形/立体图形插件一致，避免面板遮挡手写窗口与画布放置。
+                // 函数图像是 UIElement 而非 Stroke，不会触发笔迹的自动隐藏链，故需显式收起。
+                try { _host.HideShapePanelIfNotPinned(); } catch { }
 
                 var window = new FunctionGraphWindow(_host);
                 var owner = _host.MainWindow;
