@@ -1,306 +1,306 @@
 {
-    "apiVersion":  "1.2",
-    "lastUpdated":  "2026-11-27T04:46:36Z",
-    "market":  {
-                   "name":  "Ink Canvas Ultra Plugin Market",
-                   "homepage":  "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin",
-                   "cdnBaseUrl":  "https://cdn.jsdelivr.net/gh/muqiu-pika/Ink-Canvas-Ultra-Plugin"
-               },
-    "plugins":  [
-                    {
-                        "id":  "ink-canvas.document-to-image",
-                        "name":  "文档转照片",
-                        "version":  "3.3.2",
-                        "gitRef":  "main",
-                        "author":  "muqiu",
-                        "description":  "将 Word / Excel / PDF 文件转换为图片并添加到照片列表，支持本地缓存、同名修改检测与 Windows 打开方式增强：安装后默认注册为 .doc/.docx/.pdf/.xls/.xlsx 的候选打开方式，由用户在文件右键菜单中设为默认；三个设置默认全部开启，转换完成或缓存命中后默认进入白板并展开左侧栏。使用 NPOI 与 PdfiumViewer，无需 Office。",
-                        "tags":  [
-                                     "document",
-                                     "pdf",
-                                     "word",
-                                     "excel",
-                                     "image"
-                                 ],
-                        "category":  "productivity",
-                        "minHostVersion":  "26.8.1",
-                        "size":  5328540,
-                        "icon":  "📄",
-                        "downloadUrl":  "https://cdn.jsdelivr.net/gh/muqiu-pika/Ink-Canvas-Ultra-Plugin@main/documenttoimage.icplugin",
-                        "fallbackUrl":  "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/raw/main/documenttoimage.icplugin",
-                        "checksum":  {
-                                         "algorithm":  "SHA256",
-                                         "value":  "682753530793200EE94273BB92F0214B9861A3F4ECA4738FFD6DEE8F37C7A727"
-                                     },
-                        "changelogUrl":  "https://plugin.muqiu.eu.org/v1/plugins/documenttoimage/changelog.md",
-                        "homepage":  "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/tree/main/documenttoimage",
-                        "releasedAt":  "2026-11-25T07:20:00Z"
-                    },
-                    {
-                        "id":  "ink-canvas.videocontrols",
-                        "name":  "视频控件",
-                        "version":  "1.0.0",
-                        "gitRef":  "main",
-                        "author":  "Ink Canvas Ultra",
-                        "description":  "为 Ink Canvas Ultra 提供视频元素的播放控制条（进度条、暂停/播放、音量）。选中视频元素时自动显示控制条。",
-                        "tags":  [
-                                     "video",
-                                     "media",
-                                     "controls"
-                                 ],
-                        "category":  "media",
-                        "minHostVersion":  "7.0.0",
-                        "size":  11937,
-                        "icon":  "🎬",
-                        "downloadUrl":  "https://cdn.jsdelivr.net/gh/muqiu-pika/Ink-Canvas-Ultra-Plugin@main/videocontrols.icplugin",
-                        "fallbackUrl":  "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/raw/main/videocontrols.icplugin",
-                        "checksum":  {
-                                         "algorithm":  "SHA256",
-                                         "value":  "31EDAA5B08F923428B068F9DD76DC9C043006E1397994D285D2475B4F4FD9085"
-                                     },
-                        "changelogUrl":  "https://plugin.muqiu.eu.org/v1/plugins/videocontrols/changelog.md",
-                        "homepage":  "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/tree/main/videocontrols",
-                        "releasedAt":  "2026-07-27T12:00:00Z"
-                    },
-                    {
-                        "id":  "ink-canvas.visualpresenter",
-                        "name":  "视频展台",
-                        "version":  "1.0.0",
-                        "gitRef":  "main",
-                        "author":  "Ink Canvas Ultra",
-                        "description":  "为 Ink Canvas Ultra 提供视频展台能力：摄像头捕获、拍照、实时矫正、设备切换、画面旋转、白板页绑定。",
-                        "tags":  [
-                                     "video",
-                                     "camera",
-                                     "presenter"
-                                 ],
-                        "category":  "media",
-                        "minHostVersion":  "7.0.0",
-                        "size":  9719,
-                        "icon":  "📹",
-                        "downloadUrl":  "https://cdn.jsdelivr.net/gh/muqiu-pika/Ink-Canvas-Ultra-Plugin@main/visualpresenter.icplugin",
-                        "fallbackUrl":  "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/raw/main/visualpresenter.icplugin",
-                        "checksum":  {
-                                         "algorithm":  "SHA256",
-                                         "value":  "B1295785F029007516A326A0984E37C32000E7948200CAD5D8128404B18C8EA3"
-                                     },
-                        "changelogUrl":  "https://plugin.muqiu.eu.org/v1/plugins/visualpresenter/changelog.md",
-                        "homepage":  "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/tree/main/visualpresenter",
-                        "releasedAt":  "2026-07-27T12:00:00Z"
-                    },
-                    {
-                        "id":  "ink-canvas.hotkey-customizer",
-                        "name":  "自定义快捷键",
-                        "version":  "1.0.1",
-                        "gitRef":  "main",
-                        "author":  "muqiu",
-                        "description":  "自定义软件自带的快捷键。在插件工坊中点击插件上的「设置」图标，即可为每个内置动作重新绑定组合键；禁用或卸载本插件后恢复为软件默认按键。",
-                        "tags":  [
-                                     "hotkey",
-                                     "shortcut",
-                                     "input"
-                                 ],
-                        "category":  "tools",
-                        "minHostVersion":  "26.8.1",
-                        "size":  15655,
-                        "icon":  "⌨️",
-                        "downloadUrl":  "https://cdn.jsdelivr.net/gh/muqiu-pika/Ink-Canvas-Ultra-Plugin@main/hotkeycustomize.icplugin",
-                        "fallbackUrl":  "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/raw/main/hotkeycustomize.icplugin",
-                        "checksum":  {
-                                         "algorithm":  "SHA256",
-                                         "value":  "5F55E9E504909B3C5191168D46C9119132F9627263259E17533C3631158CAE4E"
-                                     },
-                        "changelogUrl":  "https://plugin.muqiu.eu.org/v1/plugins/hotkeycustomize/changelog.md",
-                        "homepage":  "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/tree/main/hotkeycustomize",
-                        "releasedAt":  "2026-08-26T08:10:00Z"
-                    },
-                    {
-                        "id":  "ink-canvas.ppt-video-enhance",
-                        "name":  "PPT视频增强",
-                        "version":  "1.1.6",
-                        "gitRef":  "main",
-                        "author":  "muqiu",
-                        "description":  "放映 PPT / WPS 时自动识别幻灯片视频控件区域，鼠标移入视频即切换为鼠标/穿透模式（可直接操作播放），浮动栏显示保持不变；视频左下角提供透明笔/播放切换按钮，点击锁定批注或恢复自动。支持微软 PowerPoint 与 WPS 演示。",
-                        "tags":  [
-                                     "ppt",
-                                     "wps",
-                                     "video",
-                                     "slideshow"
-                                 ],
-                        "category":  "media",
-                        "minHostVersion":  "26.8.1",
-                        "size":  25390,
-                        "icon":  "🎞️",
-                        "downloadUrl":  "https://cdn.jsdelivr.net/gh/muqiu-pika/Ink-Canvas-Ultra-Plugin@main/pptvideoenhance.icplugin",
-                        "fallbackUrl":  "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/raw/main/pptvideoenhance.icplugin",
-                        "checksum":  {
-                                         "algorithm":  "SHA256",
-                                         "value":  "84B1DFF7A619C96BA7360E7C6C2E79A7B69BE6094CEC151C3715521706616917"
-                                     },
-                        "changelogUrl":  "https://plugin.muqiu.eu.org/v1/plugins/pptvideoenhance/changelog.md",
-                        "homepage":  "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/tree/main/pptvideoenhance",
-                        "releasedAt":  "2026-08-18T01:52:00Z"
-                    },
-                    {
-                        "id":  "ink-canvas.toolbar-reorder",
-                        "name":  "工具栏按钮排序",
-                        "version":  "1.0.2",
-                        "gitRef":  "main",
-                        "author":  "muqiu",
-                        "description":  "自定义浮动工具栏 / 白板工具栏的按钮顺序，支持删除按钮（「工具」按钮除外）；在插件工坊点击「设置」展开配置；禁用或卸载本插件后恢复默认布局。",
-                        "tags":  [
-                                     "toolbar",
-                                     "customize",
-                                     "ui"
-                                 ],
-                        "category":  "tools",
-                        "minHostVersion":  "26.9.5",
-                        "size":  13838,
-                        "icon":  "🧰",
-                        "downloadUrl":  "https://cdn.jsdelivr.net/gh/muqiu-pika/Ink-Canvas-Ultra-Plugin@main/toolbarreorder.icplugin",
-                        "fallbackUrl":  "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/raw/main/toolbarreorder.icplugin",
-                        "checksum":  {
-                                         "algorithm":  "SHA256",
-                                         "value":  "CCBBE5F0B9F54355EE22C8E7F8CBCA9E6219D36A25715AE834196750E0822280"
-                                     },
-                        "changelogUrl":  "https://plugin.muqiu.eu.org/v1/plugins/toolbarreorder/changelog.md",
-                        "homepage":  "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/tree/main/toolbarreorder",
-                        "releasedAt":  "2026-09-08T06:52:36Z"
-                    },
-                    {
-                        "id":  "ink-canvas.frame-toggle",
-                        "name":  "窗口边框开关",
-                        "version":  "1.0.1",
-                        "gitRef":  "main",
-                        "author":  "muqiu",
-                        "description":  "控制 ICU 各功能窗口是否显示 Windows 原生边框（标题栏 + 外框）。在插件工坊「设置」中可一键总开关，也可为每个窗口单独指定；仅作用于原本带边框的窗口，不影响全屏画板与截图遮罩，隐藏后仍可用 Alt+Space 调出系统菜单。新增「画笔颜色插件安装提示」窗的边框开关（仅当安装了「自定义画笔颜色」插件时显示该项）。",
-                        "tags":  [
-                                     "window",
-                                     "frame",
-                                     "ui"
-                                 ],
-                        "category":  "tools",
-                        "minHostVersion":  "26.10.6",
-                        "size":  14774,
-                        "icon":  "🪟",
-                        "downloadUrl":  "https://cdn.jsdelivr.net/gh/muqiu-pika/Ink-Canvas-Ultra-Plugin@main/frametoggle.icplugin",
-                        "fallbackUrl":  "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/raw/main/frametoggle.icplugin",
-                        "checksum":  {
-                                         "algorithm":  "SHA256",
-                                         "value":  "F85C5ABCF6A6300B2F5D3E0BE15395833CC467DC28B6E372DF4C689F69273066"
-                                     },
-                        "changelogUrl":  "https://plugin.muqiu.eu.org/v1/plugins/frametoggle/changelog.md",
-                        "homepage":  "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/tree/main/frametoggle",
-                        "releasedAt":  "2026-10-23T18:30:00Z"
-                    },
-                    {
-                        "id":  "ink-canvas.pen-colors",
-                        "name":  "自定义颜色",
-                        "version":  "1.2.1",
-                        "gitRef":  "main",
-                        "author":  "muqiu",
-                        "description":  "自定义「墨迹选项」里的画笔与荧光笔颜色、启动时的默认画笔颜色，并可自定义画布底色。取色使用软件统一风格的颜色选择窗口（Mica 毛玻璃、圆角卡片，支持鼠标与触摸、HEX/RGB 输入、预设色板）。不安装本插件时软件内置的 9 个普通色与 6 个荧光笔色照常可用；插件被禁用或卸载后颜色与画布底色自动恢复为内置默认。",
-                        "tags":  [
-                                     "color",
-                                     "pen",
-                                     "palette",
-                                     "canvas",
-                                     "ui"
-                                 ],
-                        "category":  "tools",
-                        "minHostVersion":  "26.11.1",
-                        "size":  19856,
-                        "icon":  "🎨",
-                        "downloadUrl":  "https://cdn.jsdelivr.net/gh/muqiu-pika/Ink-Canvas-Ultra-Plugin@main/pencolors.icplugin",
-                        "fallbackUrl":  "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/raw/main/pencolors.icplugin",
-                        "checksum":  {
-                                         "algorithm":  "SHA256",
-                                         "value":  "3298CC876DDE58F431BBD943E30F5A44DCE900388D8BDCED69589A3D6EE9268C"
-                                     },
-                        "changelogUrl":  "https://plugin.muqiu.eu.org/v1/plugins/pencolors/changelog.md",
-                        "homepage":  "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/tree/main/pencolors",
-                        "releasedAt":  "2026-11-14T20:24:00Z"
-                    },
-                    {
-                        "id":  "ink-canvas.function-graph",
-                        "name":  "函数绘图",
-                        "version":  "1.3.3",
-                        "gitRef":  "main",
-                        "author":  "muqiu",
-                        "description":  "在「图形」面板新增「函数」项：可调用 Windows 原生「墨迹公式」（Math Input Control，与 Word 同源，支持分式 / 上下标 / 根号），也可直接在内置手写区书写。系统引擎缺失或位数不匹配时自动降级到纯托管内置识别，Windows 7 SP1 至 Windows 11 均可运行，不依赖 Office、不联网；语法约束候选解码自动纠正整式级误识别；手写区跟随特殊屏幕模式与触摸大小；确定后一次拖动完成放置。",
-                        "tags":  [
-                                     "function",
-                                     "math",
-                                     "graph",
-                                     "ink"
-                                 ],
-                        "category":  "teaching",
-                        "minHostVersion":  "26.11.1",
-                        "size":  39863,
-                        "icon":  "📈",
-                        "downloadUrl":  "https://cdn.jsdelivr.net/gh/muqiu-pika/Ink-Canvas-Ultra-Plugin@main/functiongraph.icplugin",
-                        "fallbackUrl":  "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/raw/main/functiongraph.icplugin",
-                        "checksum":  {
-                                         "algorithm":  "SHA256",
-                                         "value":  "FED16923D4CCD1D88B1A1AD06BF9B0D39FD1DF83D2E9A29443E3B3D06ABD8CEAD"
-                                     },
-                        "changelogUrl":  "https://plugin.muqiu.eu.org/v1/plugins/functiongraph/changelog.md",
-                        "homepage":  "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/tree/main/functiongraph",
-                        "releasedAt":  "2026-11-26T14:43:48Z",
-                        "systemComponent":  "MathRecognizer"
-                    },
-                    {
-                        "id":  "ink-canvas.ppt-control-customizer",
-                        "name":  "PPT 控件自定义",
-                        "version":  "1.1.2",
-                        "gitRef":  "main",
-                        "author":  "muqiu",
-                        "description":  "自定义 PPT 放映时的四个翻页控件（下方左/右、侧面左/右）与浮动工具栏的缩放、透明度和位置。在插件工坊「设置」或主程序设置页「进入编辑模式」中直接拖拽摆放翻页控件，可紧贴屏幕边缘；支持「回到初始状态」还原位置与外观；放映中拖动滑条实时生效，禁用插件后恢复默认外观。",
-                        "tags":  [
-                                     "ppt",
-                                     "control",
-                                     "customize",
-                                     "ui"
-                                 ],
-                        "category":  "tools",
-                        "minHostVersion":  "26.10.6",
-                        "size":  25096,
-                        "icon":  "🎛️",
-                        "downloadUrl":  "https://cdn.jsdelivr.net/gh/muqiu-pika/Ink-Canvas-Ultra-Plugin@main/pptcontrolcustomizer.icplugin",
-                        "fallbackUrl":  "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/raw/main/pptcontrolcustomizer.icplugin",
-                        "checksum":  {
-                                         "algorithm":  "SHA256",
-                                         "value":  "C313BE87062CF03E0141F0B442849E9F0BD7FE2FF6A8B0C8981B547101CCC354"
-                                     },
-                        "changelogUrl":  "https://plugin.muqiu.eu.org/v1/plugins/pptcontrolcustomizer/changelog.md",
-                        "homepage":  "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/tree/main/PptControlCustomizerPlugin",
-                        "releasedAt":  "2026-11-21T08:43:00Z"
-                    },
-                    {
-                        "id":  "ink-canvas.polygon",
-                        "name":  "多边形与立体图形",
-                        "version":  "1.15.1",
-                        "gitRef":  "main",
-                        "author":  "muqiu",
-                        "description":  "在「图形」面板新增「多边形」与「立体图形」两个工具项（浮动栏与白板栏均可用），图标矢量绘制、尺寸与内置图标一致。多边形支持依次取点绘制轮廓，取点时在最后一个已固定点旁切换圆弧/直线/虚线，并实时显示夹角与圆心角；可选「定长」按首段长度绘制，闭合偏差过大时自动修正为正多边形。立体图形支持底面优先的柱体、锥体、棱台与球：先画一笔封闭底面（圆/椭圆或任意多边形），识别后自动规整底面轮廓并回写画布，再选类型、拖拽定高，生成虚实线正确的教科书线稿，可撤销。",
-                        "tags":  [
-                                     "shape",
-                                     "polygon",
-                                     "geometry",
-                                     "teaching"
-                                 ],
-                        "category":  "teaching",
-                        "minHostVersion":  "26.11.3",
-                        "size":  55723,
-                        "icon":  "⬟",
-                        "downloadUrl":  "https://cdn.jsdelivr.net/gh/muqiu-pika/Ink-Canvas-Ultra-Plugin@main/polygon.icplugin",
-                        "fallbackUrl":  "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/raw/main/polygon.icplugin",
-                        "checksum":  {
-                                         "algorithm":  "SHA256",
-                                         "value":  "1DFEAFF35F78DCFCB8FF9B3560728DCF80D5C5940527A6EC059DFC06E95789B5"
-                                     },
-                        "changelogUrl":  "https://plugin.muqiu.eu.org/v1/plugins/polygon/changelog.md",
-                        "homepage":  "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/tree/main/polygon",
-                        "releasedAt":  "2026-12-04T01:35:00Z"
-                    }
-                ]
+    "apiVersion": "1.2",
+    "lastUpdated": "2026-12-09T08:19:36Z",
+    "market": {
+        "name": "Ink Canvas Ultra Plugin Market",
+        "homepage": "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin",
+        "cdnBaseUrl": "https://cdn.jsdelivr.net/gh/muqiu-pika/Ink-Canvas-Ultra-Plugin"
+    },
+    "plugins": [
+        {
+            "id": "ink-canvas.document-to-image",
+            "name": "文档转照片",
+            "version": "3.3.2",
+            "gitRef": "main",
+            "author": "muqiu",
+            "description": "将 Word / Excel / PDF 文件转换为图片并添加到照片列表，支持本地缓存、同名修改检测与 Windows 打开方式增强：安装后默认注册为 .doc/.docx/.pdf/.xls/.xlsx 的候选打开方式，由用户在文件右键菜单中设为默认；三个设置默认全部开启，转换完成或缓存命中后默认进入白板并展开左侧栏。使用 NPOI 与 PdfiumViewer，无需 Office。",
+            "tags": [
+                "document",
+                "pdf",
+                "word",
+                "excel",
+                "image"
+            ],
+            "category": "productivity",
+            "minHostVersion": "26.8.1",
+            "size": 5328540,
+            "icon": "📄",
+            "downloadUrl": "https://cdn.jsdelivr.net/gh/muqiu-pika/Ink-Canvas-Ultra-Plugin@main/documenttoimage.icplugin",
+            "fallbackUrl": "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/raw/main/documenttoimage.icplugin",
+            "checksum": {
+                "algorithm": "SHA256",
+                "value": "682753530793200EE94273BB92F0214B9861A3F4ECA4738FFD6DEE8F37C7A727"
+            },
+            "changelogUrl": "https://plugin.muqiu.eu.org/v1/plugins/documenttoimage/changelog.md",
+            "homepage": "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/tree/main/documenttoimage",
+            "releasedAt": "2026-11-25T07:20:00Z"
+        },
+        {
+            "id": "ink-canvas.videocontrols",
+            "name": "视频控件",
+            "version": "1.0.0",
+            "gitRef": "main",
+            "author": "Ink Canvas Ultra",
+            "description": "为 Ink Canvas Ultra 提供视频元素的播放控制条（进度条、暂停/播放、音量）。选中视频元素时自动显示控制条。",
+            "tags": [
+                "video",
+                "media",
+                "controls"
+            ],
+            "category": "media",
+            "minHostVersion": "7.0.0",
+            "size": 11937,
+            "icon": "🎬",
+            "downloadUrl": "https://cdn.jsdelivr.net/gh/muqiu-pika/Ink-Canvas-Ultra-Plugin@main/videocontrols.icplugin",
+            "fallbackUrl": "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/raw/main/videocontrols.icplugin",
+            "checksum": {
+                "algorithm": "SHA256",
+                "value": "31EDAA5B08F923428B068F9DD76DC9C043006E1397994D285D2475B4F4FD9085"
+            },
+            "changelogUrl": "https://plugin.muqiu.eu.org/v1/plugins/videocontrols/changelog.md",
+            "homepage": "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/tree/main/videocontrols",
+            "releasedAt": "2026-07-27T12:00:00Z"
+        },
+        {
+            "id": "ink-canvas.visualpresenter",
+            "name": "视频展台",
+            "version": "1.0.0",
+            "gitRef": "main",
+            "author": "Ink Canvas Ultra",
+            "description": "为 Ink Canvas Ultra 提供视频展台能力：摄像头捕获、拍照、实时矫正、设备切换、画面旋转、白板页绑定。",
+            "tags": [
+                "video",
+                "camera",
+                "presenter"
+            ],
+            "category": "media",
+            "minHostVersion": "7.0.0",
+            "size": 9719,
+            "icon": "📹",
+            "downloadUrl": "https://cdn.jsdelivr.net/gh/muqiu-pika/Ink-Canvas-Ultra-Plugin@main/visualpresenter.icplugin",
+            "fallbackUrl": "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/raw/main/visualpresenter.icplugin",
+            "checksum": {
+                "algorithm": "SHA256",
+                "value": "B1295785F029007516A326A0984E37C32000E7948200CAD5D8128404B18C8EA3"
+            },
+            "changelogUrl": "https://plugin.muqiu.eu.org/v1/plugins/visualpresenter/changelog.md",
+            "homepage": "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/tree/main/visualpresenter",
+            "releasedAt": "2026-07-27T12:00:00Z"
+        },
+        {
+            "id": "ink-canvas.hotkey-customizer",
+            "name": "自定义快捷键",
+            "version": "1.0.1",
+            "gitRef": "main",
+            "author": "muqiu",
+            "description": "自定义软件自带的快捷键。在插件工坊中点击插件上的「设置」图标，即可为每个内置动作重新绑定组合键；禁用或卸载本插件后恢复为软件默认按键。",
+            "tags": [
+                "hotkey",
+                "shortcut",
+                "input"
+            ],
+            "category": "tools",
+            "minHostVersion": "26.8.1",
+            "size": 15655,
+            "icon": "⌨️",
+            "downloadUrl": "https://cdn.jsdelivr.net/gh/muqiu-pika/Ink-Canvas-Ultra-Plugin@main/hotkeycustomize.icplugin",
+            "fallbackUrl": "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/raw/main/hotkeycustomize.icplugin",
+            "checksum": {
+                "algorithm": "SHA256",
+                "value": "5F55E9E504909B3C5191168D46C9119132F9627263259E17533C3631158CAE4E"
+            },
+            "changelogUrl": "https://plugin.muqiu.eu.org/v1/plugins/hotkeycustomize/changelog.md",
+            "homepage": "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/tree/main/hotkeycustomize",
+            "releasedAt": "2026-08-26T08:10:00Z"
+        },
+        {
+            "id": "ink-canvas.ppt-video-enhance",
+            "name": "PPT视频增强",
+            "version": "1.1.6",
+            "gitRef": "main",
+            "author": "muqiu",
+            "description": "放映 PPT / WPS 时自动识别幻灯片视频控件区域，鼠标移入视频即切换为鼠标/穿透模式（可直接操作播放），浮动栏显示保持不变；视频左下角提供透明笔/播放切换按钮，点击锁定批注或恢复自动。支持微软 PowerPoint 与 WPS 演示。",
+            "tags": [
+                "ppt",
+                "wps",
+                "video",
+                "slideshow"
+            ],
+            "category": "media",
+            "minHostVersion": "26.8.1",
+            "size": 25390,
+            "icon": "🎞️",
+            "downloadUrl": "https://cdn.jsdelivr.net/gh/muqiu-pika/Ink-Canvas-Ultra-Plugin@main/pptvideoenhance.icplugin",
+            "fallbackUrl": "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/raw/main/pptvideoenhance.icplugin",
+            "checksum": {
+                "algorithm": "SHA256",
+                "value": "84B1DFF7A619C96BA7360E7C6C2E79A7B69BE6094CEC151C3715521706616917"
+            },
+            "changelogUrl": "https://plugin.muqiu.eu.org/v1/plugins/pptvideoenhance/changelog.md",
+            "homepage": "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/tree/main/pptvideoenhance",
+            "releasedAt": "2026-08-18T01:52:00Z"
+        },
+        {
+            "id": "ink-canvas.toolbar-reorder",
+            "name": "工具栏按钮排序",
+            "version": "1.0.2",
+            "gitRef": "main",
+            "author": "muqiu",
+            "description": "自定义浮动工具栏 / 白板工具栏的按钮顺序，支持删除按钮（「工具」按钮除外）；在插件工坊点击「设置」展开配置；禁用或卸载本插件后恢复默认布局。",
+            "tags": [
+                "toolbar",
+                "customize",
+                "ui"
+            ],
+            "category": "tools",
+            "minHostVersion": "26.9.5",
+            "size": 13838,
+            "icon": "🧰",
+            "downloadUrl": "https://cdn.jsdelivr.net/gh/muqiu-pika/Ink-Canvas-Ultra-Plugin@main/toolbarreorder.icplugin",
+            "fallbackUrl": "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/raw/main/toolbarreorder.icplugin",
+            "checksum": {
+                "algorithm": "SHA256",
+                "value": "CCBBE5F0B9F54355EE22C8E7F8CBCA9E6219D36A25715AE834196750E0822280"
+            },
+            "changelogUrl": "https://plugin.muqiu.eu.org/v1/plugins/toolbarreorder/changelog.md",
+            "homepage": "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/tree/main/toolbarreorder",
+            "releasedAt": "2026-09-08T06:52:36Z"
+        },
+        {
+            "id": "ink-canvas.frame-toggle",
+            "name": "窗口边框开关",
+            "version": "1.0.1",
+            "gitRef": "main",
+            "author": "muqiu",
+            "description": "控制 ICU 各功能窗口是否显示 Windows 原生边框（标题栏 + 外框）。在插件工坊「设置」中可一键总开关，也可为每个窗口单独指定；仅作用于原本带边框的窗口，不影响全屏画板与截图遮罩，隐藏后仍可用 Alt+Space 调出系统菜单。新增「画笔颜色插件安装提示」窗的边框开关（仅当安装了「自定义画笔颜色」插件时显示该项）。",
+            "tags": [
+                "window",
+                "frame",
+                "ui"
+            ],
+            "category": "tools",
+            "minHostVersion": "26.10.6",
+            "size": 14774,
+            "icon": "🪟",
+            "downloadUrl": "https://cdn.jsdelivr.net/gh/muqiu-pika/Ink-Canvas-Ultra-Plugin@main/frametoggle.icplugin",
+            "fallbackUrl": "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/raw/main/frametoggle.icplugin",
+            "checksum": {
+                "algorithm": "SHA256",
+                "value": "F85C5ABCF6A6300B2F5D3E0BE15395833CC467DC28B6E372DF4C689F69273066"
+            },
+            "changelogUrl": "https://plugin.muqiu.eu.org/v1/plugins/frametoggle/changelog.md",
+            "homepage": "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/tree/main/frametoggle",
+            "releasedAt": "2026-10-23T18:30:00Z"
+        },
+        {
+            "id": "ink-canvas.pen-colors",
+            "name": "自定义颜色",
+            "version": "1.2.1",
+            "gitRef": "main",
+            "author": "muqiu",
+            "description": "自定义「墨迹选项」里的画笔与荧光笔颜色、启动时的默认画笔颜色，并可自定义画布底色。取色使用软件统一风格的颜色选择窗口（Mica 毛玻璃、圆角卡片，支持鼠标与触摸、HEX/RGB 输入、预设色板）。不安装本插件时软件内置的 9 个普通色与 6 个荧光笔色照常可用；插件被禁用或卸载后颜色与画布底色自动恢复为内置默认。",
+            "tags": [
+                "color",
+                "pen",
+                "palette",
+                "canvas",
+                "ui"
+            ],
+            "category": "tools",
+            "minHostVersion": "26.11.1",
+            "size": 19856,
+            "icon": "🎨",
+            "downloadUrl": "https://cdn.jsdelivr.net/gh/muqiu-pika/Ink-Canvas-Ultra-Plugin@main/pencolors.icplugin",
+            "fallbackUrl": "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/raw/main/pencolors.icplugin",
+            "checksum": {
+                "algorithm": "SHA256",
+                "value": "3298CC876DDE58F431BBD943E30F5A44DCE900388D8BDCED69589A3D6EE9268C"
+            },
+            "changelogUrl": "https://plugin.muqiu.eu.org/v1/plugins/pencolors/changelog.md",
+            "homepage": "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/tree/main/pencolors",
+            "releasedAt": "2026-11-14T20:24:00Z"
+        },
+        {
+            "id": "ink-canvas.function-graph",
+            "name": "函数绘图",
+            "version": "1.3.3",
+            "gitRef": "main",
+            "author": "muqiu",
+            "description": "在「图形」面板新增「函数」项：可调用 Windows 原生「墨迹公式」（Math Input Control，与 Word 同源，支持分式 / 上下标 / 根号），也可直接在内置手写区书写。系统引擎缺失或位数不匹配时自动降级到纯托管内置识别，Windows 7 SP1 至 Windows 11 均可运行，不依赖 Office、不联网；语法约束候选解码自动纠正整式级误识别；手写区跟随特殊屏幕模式与触摸大小；确定后一次拖动完成放置。",
+            "tags": [
+                "function",
+                "math",
+                "graph",
+                "ink"
+            ],
+            "category": "teaching",
+            "minHostVersion": "26.11.1",
+            "size": 39933,
+            "icon": "📈",
+            "downloadUrl": "https://cdn.jsdelivr.net/gh/muqiu-pika/Ink-Canvas-Ultra-Plugin@main/functiongraph.icplugin",
+            "fallbackUrl": "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/raw/main/functiongraph.icplugin",
+            "checksum": {
+                "algorithm": "SHA256",
+                "value": "E97CA09F5787CDA53E85B9E4642BBB0D60CEB6C1FF2EF6F4B35C9DE04D592590"
+            },
+            "changelogUrl": "https://plugin.muqiu.eu.org/v1/plugins/functiongraph/changelog.md",
+            "homepage": "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/tree/main/functiongraph",
+            "releasedAt": "2026-11-26T14:43:48Z",
+            "systemComponent": "MathRecognizer"
+        },
+        {
+            "id": "ink-canvas.ppt-control-customizer",
+            "name": "PPT 控件自定义",
+            "version": "1.1.2",
+            "gitRef": "main",
+            "author": "muqiu",
+            "description": "自定义 PPT 放映时的四个翻页控件（下方左/右、侧面左/右）与浮动工具栏的缩放、透明度和位置。在插件工坊「设置」或主程序设置页「进入编辑模式」中直接拖拽摆放翻页控件，可紧贴屏幕边缘；支持「回到初始状态」还原位置与外观；放映中拖动滑条实时生效，禁用插件后恢复默认外观。",
+            "tags": [
+                "ppt",
+                "control",
+                "customize",
+                "ui"
+            ],
+            "category": "tools",
+            "minHostVersion": "26.10.6",
+            "size": 25096,
+            "icon": "🎛️",
+            "downloadUrl": "https://cdn.jsdelivr.net/gh/muqiu-pika/Ink-Canvas-Ultra-Plugin@main/pptcontrolcustomizer.icplugin",
+            "fallbackUrl": "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/raw/main/pptcontrolcustomizer.icplugin",
+            "checksum": {
+                "algorithm": "SHA256",
+                "value": "C313BE87062CF03E0141F0B442849E9F0BD7FE2FF6A8B0C8981B547101CCC354"
+            },
+            "changelogUrl": "https://plugin.muqiu.eu.org/v1/plugins/pptcontrolcustomizer/changelog.md",
+            "homepage": "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/tree/main/PptControlCustomizerPlugin",
+            "releasedAt": "2026-11-21T08:43:00Z"
+        },
+        {
+            "id": "ink-canvas.polygon",
+            "name": "多边形与立体图形",
+            "version": "1.15.1",
+            "gitRef": "main",
+            "author": "muqiu",
+            "description": "在「图形」面板新增「多边形」与「立体图形」两个工具项（浮动栏与白板栏均可用），图标矢量绘制、尺寸与内置图标一致。多边形支持依次取点绘制轮廓，取点时在最后一个已固定点旁切换圆弧/直线/虚线，并实时显示夹角与圆心角；可选「定长」按首段长度绘制，闭合偏差过大时自动修正为正多边形。立体图形支持底面优先的柱体、锥体、棱台与球：先画一笔封闭底面（圆/椭圆或任意多边形），识别后自动规整底面轮廓并回写画布，再选类型、拖拽定高，生成虚实线正确的教科书线稿，可撤销。",
+            "tags": [
+                "shape",
+                "polygon",
+                "geometry",
+                "teaching"
+            ],
+            "category": "teaching",
+            "minHostVersion": "26.11.3",
+            "size": 55723,
+            "icon": "⬟",
+            "downloadUrl": "https://cdn.jsdelivr.net/gh/muqiu-pika/Ink-Canvas-Ultra-Plugin@main/polygon.icplugin",
+            "fallbackUrl": "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/raw/main/polygon.icplugin",
+            "checksum": {
+                "algorithm": "SHA256",
+                "value": "1DFEAFF35F78DCFCB8FF9B3560728DCF80D5C5940527A6EC059DFC06E95789B5"
+            },
+            "changelogUrl": "https://plugin.muqiu.eu.org/v1/plugins/polygon/changelog.md",
+            "homepage": "https://github.com/muqiu-pika/Ink-Canvas-Ultra-Plugin/tree/main/polygon",
+            "releasedAt": "2026-12-04T01:35:00Z"
+        }
+    ]
 }
