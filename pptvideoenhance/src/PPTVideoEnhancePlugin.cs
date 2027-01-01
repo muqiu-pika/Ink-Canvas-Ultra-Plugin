@@ -481,7 +481,7 @@ namespace Ink_Canvas.Plugins.PPTVideoEnhance
                             Panel.SetZIndex(btn, 9999);
                         }
                         double bx = r.Left;
-                        double by = r.Top + r.Height;
+                        double by = r.Top + r.Height - 30;
                         var local = _overlay.PointFromScreen(new Point(bx, by));
                         double left = local.X + 6;
                         double top = local.Y - PenToggleButton.Size - 6;
